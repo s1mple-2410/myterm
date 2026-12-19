@@ -125,6 +125,9 @@ if [[ -f "$MYTERM_STATE/starship.user.toml" ]]; then
   export STARSHIP_CONFIG="$MYTERM_STATE/starship.user.toml"
 else
   export STARSHIP_CONFIG="$MYTERM_STATE/starship.toml"
+  # the linux text console (no desktop) can't draw icons
+  { [[ $TERM == linux && "$(<$MYTERM_STATE/icons 2>/dev/null)" != on ]] || [[ "$(<$MYTERM_STATE/icons 2>/dev/null)" == off ]]; } \
+    && export STARSHIP_CONFIG="$MYTERM_HOME/config/starship-plain.toml"
 fi
 if (( $+commands[starship] )); then
   _myterm_cached starship starship init zsh --print-full-init || eval "$(starship init zsh)"

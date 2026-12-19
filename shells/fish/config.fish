@@ -100,5 +100,10 @@ if test -f $MYTERM_STATE/starship.user.toml
     set -gx STARSHIP_CONFIG $MYTERM_STATE/starship.user.toml
 else
     set -gx STARSHIP_CONFIG $MYTERM_STATE/starship.toml
+    # the linux text console (no desktop) can't draw icons
+    set -l ic (cat $MYTERM_STATE/icons 2>/dev/null)
+    if test "$ic" = off; or begin; test "$TERM" = linux; and test "$ic" != on; end
+        set -gx STARSHIP_CONFIG $MYTERM_HOME/config/starship-plain.toml
+    end
 end
 command -q starship; and begin; _myterm_cached starship starship init fish --print-full-init; or starship init fish | source; end

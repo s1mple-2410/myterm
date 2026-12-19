@@ -256,6 +256,13 @@ case "${1:-}" in
     if [ -t 0 ] && [ -t 1 ] && has fzf; then menu; else show_help; fi ;;
   help|-h|--help) show_help ;;
   keys) keys ;;
+  icons)
+    f="$MYTERM_STATE/icons"
+    case "${2:-}" in
+      on|off) echo "$2" >"$f"; ok "icons and art: $2. open a new tab." ;;
+      auto) rm -f "$f"; ok "myterm decides by itself again." ;;
+      *) say "icons now: $(cat "$f" 2>/dev/null || echo auto)   change: myterm icons on | off | auto" ;;
+    esac ;;
   level)
     case "${2:-}" in
       beginner|pro|advanced) lv="$2" ;;

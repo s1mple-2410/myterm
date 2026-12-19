@@ -33,6 +33,15 @@ function script:BinPath($name) {
     $found
 }
 function script:Has($name) { [bool](BinPath $name) }
+# can this window draw icons and the dot art? windows terminal, vs code, wezterm... yes.
+# the old blue console window can't (no font fallback), so it'd show '?' everywhere.
+# 'myterm icons on/off' overrides the guess.
+function script:Fancy {
+    $f = Join-Path $env:MYTERM_STATE 'icons'
+    if (Test-Path $f) { return ((Get-Content $f -First 1) -ne 'off') }
+    if ($env:OS -ne 'Windows_NT') { return $env:TERM -ne 'linux' }
+    [bool]($env:WT_SESSION -or $env:TERM_PROGRAM -or $env:WEZTERM_EXECUTABLE -or $env:ConEmuANSI -eq 'ON' -or $env:ALACRITTY_LOG -or $env:TABBY_CONFIG_DIRECTORY)
+}
 # tools like starship and zoxide print their setup code each time you ask (slow). save it once,
 # and only make it again when the tool itself gets updated.
 function script:CachedInit($exe, [string[]]$initArgs) {
@@ -250,6 +259,21 @@ function global:font {
         Remove-Item "$tmp.zip", $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
     if (-not $family) { $family = "$name Nerd Font" }
+    # editors (vs code, cursor) don't use the system terminal font. tell them about it too,
+    # but only if you haven't picked a terminal font there yourself.
+    foreach ($ed in 'Code', 'Cursor', 'VSCodium') {
+        $sf = Join-Path $env:APPDATA "$ed\User\settings.json"
+        if (-not (Test-Path $sf)) { continue }
+        $txt = [IO.File]::ReadAllText($sf)
+        if ($txt -match 'terminal\.integrated\.fontFamily') { continue }
+        if (-not (Ask "set '$family' as the terminal font in $ed too?" 'y')) { continue }
+        Copy-Item $sf "$sf.myterm-bak" -Force
+        $i = $txt.IndexOf('{')
+        if ($i -ge 0) {
+            $txt = $txt.Insert($i + 1, "`n    `"terminal.integrated.fontFamily`": `"'$family'`",")
+            [IO.File]::WriteAllText($sf, $txt, [Text.UTF8Encoding]::new($false)); Ok "$ed terminal font set (backup: settings.json.myterm-bak)"
+        }
+    }
     WriteUtf8 (Join-Path $env:MYTERM_STATE 'font') $family
     WriteFragment
     Ok "installed '$family'. windows terminal uses it in new tabs. other apps: pick it in their font settings."
@@ -285,7 +309,7 @@ function global:welcome {
 
     $artFile = Join-Path $env:MYTERM_STATE 'art.txt'
     if (-not (Test-Path $artFile)) { $artFile = Join-Path $env:MYTERM_HOME 'assets\ascii\default.txt' }
-    $art = @(); if (Test-Path $artFile) { $art = @(Get-Content $artFile -Encoding UTF8) }
+    $art = @(); if ((Fancy) -and (Test-Path $artFile)) { $art = @(Get-Content $artFile -Encoding UTF8) }
     $A = ($art | Measure-Object -Property Length -Maximum).Maximum; if (-not $A) { $A = 0 }
     $W = Cols; $L = 8; $G = 2
     # reserve only as much as the values need (max 12 before cutting), so art + info fit side by side on narrow screens
@@ -312,7 +336,8 @@ function global:welcome {
         "'cd proj' jumps to a folder you visited before.", "'files' browses files with a preview.", "'tools' installs handy tools.",
         "'welcome off' hides this screen on startup.", 'ctrl+r searches your command history.', "'search word' finds text inside files.")
     Write-Host ''
-    if ((Level) -ne 'advanced') { Write-Host "  > tip: $($tips | Get-Random)" -ForegroundColor DarkGray }
+    if (-not (Fancy)) { Write-Host "  > this window can't show icons or the art. open 'Windows Terminal' for the full look (or: myterm icons on)." -ForegroundColor DarkGray }
+    elseif ((Level) -ne 'advanced') { Write-Host "  > tip: $($tips | Get-Random)" -ForegroundColor DarkGray }
     # weekly update hint: git fetch runs hidden in the background, the next dashboard shows the result
     if ((Test-Path (Join-Path $env:MYTERM_HOME '.git')) -and -not (Test-Path (Join-Path $env:MYTERM_STATE 'no-update-check')) -and (Has git)) {
         if (Test-Path (Join-Path $env:MYTERM_STATE 'update-available')) { $n = (Get-Content (Join-Path $env:MYTERM_STATE 'update-available') -ErrorAction SilentlyContinue) -join ''; Write-Host "  > update available$(if ($n) { " ($n new)" }): run 'myterm update'" -ForegroundColor Yellow }
@@ -917,6 +942,16 @@ function global:myterm {
             "`n  shortcuts: q c h .. ... mkcd touch which  ls la lt cat  g ga gc gp gl gs gd  v py"
             "  full guide: $env:MYTERM_HOME\docs\COMMANDS.md`n"
         }
+        'icons' {
+            $f = Join-Path $env:MYTERM_STATE 'icons'
+            switch ($args[1]) {
+                'on' { WriteUtf8 $f 'on'; Ok 'icons and art: on. open a new tab.' }
+                'off' { WriteUtf8 $f 'off'; Ok 'plain mode: on. open a new tab.' }
+                'auto' { Remove-Item $f -ErrorAction SilentlyContinue; Ok 'myterm decides by itself again.' }
+                default { "icons now: $(if (Fancy) { 'on' } else { 'off' })   change: myterm icons on | off | auto" }
+            }
+            return
+        }
         'level' {
             $lv = $args[1]
             if (-not $lv) {
@@ -1017,7 +1052,7 @@ $zInit = CachedInit zoxide 'init', 'powershell', '--cmd', 'cd'
 if ($zInit) { . $zInit }
 
 $userToml = Join-Path $env:MYTERM_STATE 'starship.user.toml'
-$env:STARSHIP_CONFIG = if (Test-Path $userToml) { $userToml } else { $PromptOut }
+$env:STARSHIP_CONFIG = if (Test-Path $userToml) { $userToml } elseif (-not (Fancy)) { Join-Path $env:MYTERM_HOME 'config\starship-plain.toml' } else { $PromptOut }
 if (-not (Test-Path $PromptOut)) { PromptBuild }
 $sInit = CachedInit starship 'init', 'powershell', '--print-full-init'
 if ($sInit) { . $sInit }

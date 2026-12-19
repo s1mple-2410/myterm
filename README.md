@@ -345,6 +345,8 @@ the 16 basic terminal colors, so `theme` recolors *everything*: prompt, menus, d
 | problem | fix |
 | :-- | :-- |
 | icons show as boxes or `?` | run `font`. it installs a Nerd Font and sets it in your terminal app. over ssh, set the font on the computer you type on |
+| art and icons are `?` on Windows | you're in the old blue console window. open **Windows Terminal** instead (free in the Microsoft Store, built into Windows 11). myterm shows a plain prompt there so it still looks clean. `myterm icons on` / `off` forces it |
+| icons are `?` in VS Code / Cursor | run `font` once. it sets the Nerd Font in the editor's terminal too |
 | colors didn't change (desktop) | some terminals ignore color codes inside tmux. try outside tmux, or set the theme in the terminal app |
 | Windows: "running scripts is disabled" | run `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser`, then open a new tab |
 | clipboard commands fail on Android | install the Termux:API **app** and `pkg install termux-api` |

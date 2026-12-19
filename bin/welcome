@@ -106,6 +106,9 @@ add shell   "$shell_name"
 W=$(cols)
 art="$MYTERM_STATE/art.txt"
 [ -f "$art" ] || art="$MYTERM_HOME/assets/ascii/default.txt"
+# the linux text console (no desktop) can't draw the dot art. 'myterm icons on/off' overrides this
+icons=$(cat "$MYTERM_STATE/icons" 2>/dev/null)
+if [ "$icons" = off ] || { [ "${TERM:-}" = linux ] && [ "$icons" != on ]; }; then art=/nonexistent; fi
 A=0; [ -f "$art" ] && A=$(text_width "$art")
 LABEL=8                          # "storage " - label column
 GAP=2                            # space between the art and the info

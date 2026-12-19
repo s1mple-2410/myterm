@@ -39,7 +39,13 @@ end
 
 -- prompt
 local user_toml = state .. "\\starship.user.toml"
+-- the old console window can't draw icons (they'd show as '?'), so it gets the plain prompt
+local icons_file = io.open(state .. "\\icons", "r")
+local icons = icons_file and icons_file:read("*l") or nil
+if icons_file then icons_file:close() end
+local fancy = icons == "on" or (icons ~= "off" and (os.getenv("WT_SESSION") or os.getenv("TERM_PROGRAM") or os.getenv("WEZTERM_EXECUTABLE")))
 if os.isfile(user_toml) then os.setenv("STARSHIP_CONFIG", user_toml)
+elseif not fancy then os.setenv("STARSHIP_CONFIG", home .. "\\config\\starship-plain.toml")
 else os.setenv("STARSHIP_CONFIG", state .. "\\starship.toml") end
 
 local f = io.popen("starship init cmd 2>nul")
