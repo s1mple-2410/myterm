@@ -20,6 +20,23 @@ os.setenv("PATH", home .. "\\shells\\cmd\\bin;" .. (os.getenv("PATH") or ""))
 -- short aliases
 os.execute('doskey /macrofile="' .. home .. '\\shells\\cmd\\aliases.doskey"')
 
+-- your own shortcuts (shortcut add) and commands (shortcut new)
+os.setenv("PATH", state .. "\\bin;" .. (os.getenv("PATH") or ""))
+local sf = io.open(state .. "\\shortcuts", "r")
+if sf then
+  local macros = {}
+  for line in sf:lines() do
+    local n, c = line:match("^%s*([%w_%.%-]+)%s*=%s*(.-)%s*$")
+    if n and c ~= "" then macros[#macros + 1] = n .. "=" .. c .. " $*" end
+  end
+  sf:close()
+  if #macros > 0 then
+    local mf = state .. "\\shortcuts.doskey"
+    local out = io.open(mf, "w")
+    if out then out:write(table.concat(macros, "\n") .. "\n"); out:close(); os.execute('doskey /macrofile="' .. mf .. '"') end
+  end
+end
+
 -- prompt
 local user_toml = state .. "\\starship.user.toml"
 if os.isfile(user_toml) then os.setenv("STARSHIP_CONFIG", user_toml)

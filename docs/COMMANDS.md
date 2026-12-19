@@ -55,6 +55,24 @@ justfile, Cargo.toml (rust), go.mod, and docker compose files.
 it always shows the real command before running it, so you learn as you go.
 ```
 
+### `shortcut`
+
+```
+shortcut - see every shortcut, and make your own
+
+usage:
+  shortcut                       list all shortcuts (type to search)
+  shortcut add gs git status     make 'gs' run 'git status'
+  shortcut add serve "python -m http.server 8000"
+  shortcut rm gs                 remove one of yours
+  shortcut edit                  open your shortcuts file
+  shortcut new mytool            make your own command (a small script) and open it
+
+yours live in ~/.config/myterm/shortcuts (one per line: name = command)
+and ~/.config/myterm/bin (your own commands). they work in zsh, fish,
+powershell and cmd, and updates never touch them.
+```
+
 ### `tools`
 
 ```

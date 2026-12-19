@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+#? shortcut - see every shortcut, and make your own
+#?
+#? usage:
+#?   shortcut                       list all shortcuts (type to search)
+#?   shortcut add gs git status     make 'gs' run 'git status'
+#?   shortcut add serve "python -m http.server 8000"
+#?   shortcut rm gs                 remove one of yours
+#?   shortcut edit                  open your shortcuts file
+#?   shortcut new mytool            make your own command (a small script) and open it
+#?
+#? yours live in ~/.config/myterm/shortcuts (one per line: name = command)
+#? and ~/.config/myterm/bin (your own commands). they work in zsh, fish,
+#? powershell and cmd, and updates never touch them.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+file="$MYTERM_STATE/shortcuts"
+mybin="$MYTERM_STATE/bin"
+[ -f "$file" ] || printf '# your shortcuts. one per line:  name = command\n# example:\n# gs = git status\n' >"$file"
+
+valid() { case "$1" in ""|*[!A-Za-z0-9_.-]*) return 1 ;; esac; }
+
+list_all() {
+  grep -vE '^\s*(#|$)' "$file" | sed -E 's/^\s*([^ =]+)\s*=\s*(.*)$/\1|\2|yours/'
+  grep -hoE "^alias [A-Za-z0-9_.-]+='[^']*'" "$MYTERM_HOME/shells/zsh/aliases.zsh" \
+    | sed -E "s/^alias ([^=]+)='(.*)'$/\1|\2|built-in/"
+  for f in "$mybin"/*; do [ -f "$f" ] && printf '%s|%s|your command\n' "$(basename "$f")" "$f"; done
+}
+
+case "${1:-list}" in
+  list|ls|"")
+    explain "a shortcut is a short word that runs a longer command. 'shortcut add' makes your own."
+    rows=$(list_all | awk -F'|' '{ printf "%-12s %-10s %s\n", $1, "(" $3 ")", $2 }')
+    if [ -t 1 ] && has fzf && [ "$1" != ls ]; then
+      printf '%s\n' "$rows" | fzf --prompt 'shortcuts > ' --header 'type to search. enter = show it. esc = close' >/dev/null
+    else printf '%s\n' "$rows"; fi ;;
+  add|new-shortcut)
+    name="${2:-}"; shift 2 2>/dev/null; cmd="$*"
+    if ! valid "$name" || [ -z "$cmd" ]; then warn "use it like: shortcut add gs git status"; exit 1; fi
+    if grep -qE "^\s*$name\s*=" "$file"; then
+      ask "you already have '$name'. replace it?" || exit 0
+      grep -vE "^\s*$name\s*=" "$file" >"$file.tmp" && mv "$file.tmp" "$file"
+    elif has "$name" || grep -qE "^alias $name=" "$MYTERM_HOME/shells/zsh/aliases.zsh"; then
+      ask "'$name' is already a command. use your shortcut instead of it?" n || exit 0
+    fi
+    printf '%s = %s\n' "$name" "$cmd" >>"$file"
+    ok "'$name' now runs: $cmd"
+    say "works in new tabs. in this one too if you use zsh, fish or powershell." ;;
+  rm|remove|del)
+    name="${2:-}"
+    grep -qE "^\s*$name\s*=" "$file" 2>/dev/null || { warn "you don't have a shortcut called '$name'. see: shortcut"; exit 1; }
+    grep -vE "^\s*$name\s*=" "$file" >"$file.tmp" && mv "$file.tmp" "$file" && ok "removed '$name'." ;;
+  edit|-e) "${EDITOR:-nano}" "$file" ;;
+  new|script)
+    name="${2:-}"; valid "$name" || { warn "use it like: shortcut new mytool"; exit 1; }
+    mkdir -p "$mybin"; f="$mybin/$name"
+    if [ ! -f "$f" ]; then
+      printf '#!/usr/bin/env bash\n# %s - say what it does here\n# run it by typing: %s\n\necho "hello from %s. you passed: $*"\n' "$name" "$name" "$name" >"$f"
+      chmod +x "$f"
+      explain "this is a small bash script. change it, save, then type '$name' to run it."
+    fi
+    ok "your command: $f"
+    "${EDITOR:-nano}" "$f" ;;
+  -h|--help|help) usage "$0" ;;
+  *) warn "don't know '$1'. see: shortcut --help"; exit 1 ;;
+esac

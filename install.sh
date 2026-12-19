@@ -176,7 +176,11 @@ if [ -n "$SUDO" ] && [ -z "$dry" ]; then
     fi
   fi
   # keep sudo awake during long installs (raspberry pi can be slow)
-  [ "$PM" != nosudo ] && ( while sleep 50; do sudo -n true 2>/dev/null || exit; done ) &
+  if [ "$PM" != nosudo ]; then
+    ( while sleep 50; do sudo -n true 2>/dev/null || exit; done ) >/dev/null 2>&1 </dev/null &
+    SUDO_LOOP=$!
+    trap 'kill "$SUDO_LOOP" 2>/dev/null' EXIT
+  fi
 fi
 
 step "updating package lists"

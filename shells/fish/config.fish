@@ -48,14 +48,26 @@ bind \e\e 'fish_commandline_prepend sudo'
 # alt+m opens the myterm menu
 bind \em 'myterm menu </dev/tty; commandline -f repaint'
 
+# tools like zoxide and starship print their setup code every time you ask. that's a new program
+# on every tab (slow on phones). we keep the code in a file, and make it again only when the tool updates.
+function _myterm_cached --argument-names name
+    set -l f $MYTERM_STATE/cache/$name.fish
+    set -l bin (command -s $argv[2])
+    if not test -s $f; or command test "$bin" -nt $f
+        mkdir -p (dirname $f)
+        $argv[2..-1] >$f 2>/dev/null; and test -s $f; or begin; rm -f $f; return 1; end
+    end
+    source $f
+end
+
 # smart tools, only if installed
 if command -q zoxide
-    zoxide init fish --cmd cd 2>/dev/null | source; or zoxide init fish | source
+    _myterm_cached zoxide-cd zoxide init fish --cmd cd; or _myterm_cached zoxide zoxide init fish
 end
-command -q atuin; and atuin init fish --disable-up-arrow | source
+command -q atuin; and _myterm_cached atuin atuin init fish --disable-up-arrow
 if command -q fzf
-    if fzf --fish >/dev/null 2>&1
-        fzf --fish | source
+    if _myterm_cached fzf fzf --fish
+        :
     else if test -r /usr/share/doc/fzf/examples/key-bindings.fish
         # older fzf (debian 12, raspberry pi os)
         source /usr/share/doc/fzf/examples/key-bindings.fish; and fzf_key_bindings
@@ -65,10 +77,28 @@ end
 
 source $MYTERM_HOME/shells/fish/aliases.fish
 
+# your own shortcuts and commands (shortcut add / shortcut new)
+fish_add_path -gP $MYTERM_STATE/bin
+function _myterm_shortcuts
+    test -r $MYTERM_STATE/shortcuts; or return 0
+    for line in (string match -rv '^\s*(#|$)' < $MYTERM_STATE/shortcuts)
+        set -l kv (string split -m1 '=' -- $line)
+        set -l n (string trim -- $kv[1]); set -l c (string trim -- $kv[2])
+        test -n "$n" -a -n "$c"; and alias $n $c
+    end
+end
+_myterm_shortcuts
+function shortcut
+    command shortcut $argv; set -l r $status
+    _myterm_shortcuts
+    contains -- "$argv[1]" rm remove del; and functions -e $argv[2] 2>/dev/null
+    return $r
+end
+
 # prompt
 if test -f $MYTERM_STATE/starship.user.toml
     set -gx STARSHIP_CONFIG $MYTERM_STATE/starship.user.toml
 else
     set -gx STARSHIP_CONFIG $MYTERM_STATE/starship.toml
 end
-command -q starship; and starship init fish | source
+command -q starship; and begin; _myterm_cached starship starship init fish --print-full-init; or starship init fish | source; end

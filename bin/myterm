@@ -149,6 +149,7 @@ doctor() {
 MENU='
 start|learn - easy guides (npm, git, docker, hosting...)|learn
 start|run - what can I run in this folder?|run
+start|shortcuts - see them all, add your own|shortcut
 start|my level: beginner / pro / advanced|myterm level
 style|colors - pick a color theme|theme
 style|font - pick a nerd font|font

@@ -77,11 +77,22 @@ ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'   # grey suggestions, follows your theme
 
 # --- smart tools (only if installed) -------------------------------------------
 # zoxide replaces cd: `cd proj` jumps to the folder you visit most that matches
-(( $+commands[zoxide] )) && eval "$(zoxide init zsh --cmd cd 2>/dev/null || zoxide init zsh)"
-(( $+commands[atuin] ))  && eval "$(atuin init zsh --disable-up-arrow)"
+# tools like zoxide and starship print their setup code every time you ask. that's a new program
+# on every tab (slow on phones). we keep the code in a file, and make it again only when the tool updates.
+_myterm_cached() { # _myterm_cached <cache-name> <command...>
+  local f="$MYTERM_STATE/cache/$1.zsh"; shift
+  local bin=${commands[$1]}
+  if [[ ! -s $f || $bin -nt $f ]]; then
+    mkdir -p ${f:h}
+    "$@" >| $f 2>/dev/null && [[ -s $f ]] || { rm -f $f; return 1; }
+  fi
+  source $f
+}
+(( $+commands[zoxide] )) && { _myterm_cached zoxide-cd zoxide init zsh --cmd cd || _myterm_cached zoxide zoxide init zsh; }
+(( $+commands[atuin] ))  && _myterm_cached atuin atuin init zsh --disable-up-arrow
 if (( $+commands[fzf] )); then
-  if fzf --zsh >/dev/null 2>&1; then
-    source <(fzf --zsh)   # ctrl+t files, alt+c folders (fzf 0.48+)
+  if _myterm_cached fzf fzf --zsh; then
+    :   # ctrl+t files, alt+c folders (fzf 0.48+)
   else
     # older fzf (debian 12, raspberry pi os): the key files ship with the package
     for f in /usr/share/doc/fzf/examples/key-bindings.zsh /usr/share/fzf/key-bindings.zsh /usr/share/doc/fzf/examples/completion.zsh; do
@@ -94,6 +105,21 @@ fi
 # --- shared shortcuts ----------------------------------------------------------
 source "$MYTERM_HOME/shells/zsh/aliases.zsh"
 
+# --- your own shortcuts and commands (shortcut add / shortcut new) ---------------
+path=("$MYTERM_STATE/bin" $path)
+_myterm_shortcuts() {
+  local n c
+  [[ -r "$MYTERM_STATE/shortcuts" ]] || return 0
+  while IFS='=' read -r n c; do
+    n=${n//[[:space:]]/}; c=${c#"${c%%[![:space:]]*}"}
+    [[ -z $n || $n == \#* || -z $c ]] && continue
+    alias -- "$n=$c"
+  done < "$MYTERM_STATE/shortcuts"
+}
+_myterm_shortcuts
+# after 'shortcut add/rm', load the change in this tab too
+shortcut() { command shortcut "$@"; local r=$?; _myterm_shortcuts; [[ $1 == rm || $1 == remove || $1 == del ]] && unalias -- "$2" 2>/dev/null; return $r; }
+
 # --- prompt (starship) -------------------------------------------------------
 if [[ -f "$MYTERM_STATE/starship.user.toml" ]]; then
   export STARSHIP_CONFIG="$MYTERM_STATE/starship.user.toml"
@@ -101,7 +127,7 @@ else
   export STARSHIP_CONFIG="$MYTERM_STATE/starship.toml"
 fi
 if (( $+commands[starship] )); then
-  eval "$(starship init zsh)"
+  _myterm_cached starship starship init zsh --print-full-init || eval "$(starship init zsh)"
 else
   PROMPT='%F{blue}%~%f %F{green}❯%f '   # simple fallback until starship is installed
 fi

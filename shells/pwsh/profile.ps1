@@ -371,6 +371,76 @@ function global:checksum {
     $h | Format-Table -AutoSize
     if ($expected) { if ($h.hash -contains $expected.ToLower()) { Ok 'matches.' } else { Warn 'does NOT match.' } }
 }
+# ---------------------------------------------------------------------------
+# your own shortcuts (~\.config\myterm\shortcuts, 'name = command') and commands (~\.config\myterm\bin)
+function script:LoadShortcuts {
+    $f = Join-Path $env:MYTERM_STATE 'shortcuts'
+    if (-not (Test-Path $f)) { return }
+    foreach ($line in [IO.File]::ReadAllLines($f)) {
+        if ($line -match '^\s*([A-Za-z0-9_.-]+)\s*=\s*(.+)$') {
+            $n = $Matches[1]; $c = $Matches[2].Trim()
+            Remove-Item "alias:$n" -Force -ErrorAction SilentlyContinue
+            Set-Item "function:global:$n" ([scriptblock]::Create("$c @args"))
+        }
+    }
+}
+function global:shortcut {
+    $f = Join-Path $env:MYTERM_STATE 'shortcuts'
+    $mybin = Join-Path $env:MYTERM_STATE 'bin'
+    if (-not (Test-Path $f)) { WriteUtf8 $f "# your shortcuts. one per line:  name = command`n# example:`n# gs = git status`n" }
+    $sub = if ($args.Count) { $args[0] } else { 'list' }
+    switch -regex ($sub) {
+        '^(-h|--help|help)$' {
+            'shortcut                     list all shortcuts (type to search)'
+            'shortcut add gs git status   make gs run git status'
+            'shortcut rm gs               remove one of yours'
+            'shortcut edit                open your shortcuts file'
+            'shortcut new mytool          make your own command (a small script) and open it'
+            return
+        }
+        '^(list|ls)$' {
+            Explain "a shortcut is a short word that runs a longer command. 'shortcut add' makes your own."
+            $rows = @()
+            foreach ($l in [IO.File]::ReadAllLines($f)) { if ($l -match '^\s*([^#\s=][^=\s]*)\s*=\s*(.+)$') { $rows += '{0,-12} {1,-10} {2}' -f $Matches[1], '(yours)', $Matches[2] } }
+            foreach ($l in (Get-Content (Join-Path $env:MYTERM_HOME 'shells\zsh\aliases.zsh'))) { if ($l -match "^alias ([A-Za-z0-9_.-]+)='([^']*)'") { $rows += '{0,-12} {1,-10} {2}' -f $Matches[1], '(built-in)', $Matches[2] } }
+            if (Test-Path $mybin) { Get-ChildItem $mybin -File | ForEach-Object { $rows += '{0,-12} {1,-10} {2}' -f $_.BaseName, '(command)', $_.FullName } }
+            if ($sub -eq 'list' -and (Has fzf) -and -not [Console]::IsOutputRedirected) { $rows | fzf --prompt 'shortcuts > ' --header 'type to search. esc = close' | Out-Null } else { $rows }
+            return
+        }
+        '^add$' {
+            $n = $args[1]; $c = ($args | Select-Object -Skip 2) -join ' '
+            if ($n -notmatch '^[A-Za-z0-9_.-]+$' -or -not $c) { Warn 'use it like: shortcut add gs git status'; return }
+            $lines = @([IO.File]::ReadAllLines($f))
+            if ($lines -match "^\s*$([regex]::Escape($n))\s*=") {
+                if (-not (Ask "you already have '$n'. replace it?")) { return }
+                $lines = $lines | Where-Object { $_ -notmatch "^\s*$([regex]::Escape($n))\s*=" }
+            } elseif (Get-Command $n -ErrorAction SilentlyContinue) {
+                if (-not (Ask "'$n' is already a command. use your shortcut instead of it?" 'n')) { return }
+            }
+            WriteUtf8 $f ((@($lines) + "$n = $c") -join "`n")
+            LoadShortcuts; Ok "'$n' now runs: $c"; return
+        }
+        '^(rm|remove|del)$' {
+            $n = $args[1]; $lines = @([IO.File]::ReadAllLines($f))
+            if (-not ($lines -match "^\s*$([regex]::Escape("$n"))\s*=")) { Warn "you don't have a shortcut called '$n'. see: shortcut"; return }
+            WriteUtf8 $f (($lines | Where-Object { $_ -notmatch "^\s*$([regex]::Escape($n))\s*=" }) -join "`n")
+            Remove-Item "Function:\$n" -Force -ErrorAction SilentlyContinue; Ok "removed '$n'."; return
+        }
+        '^(edit|-e)$' { & $env:EDITOR $f; LoadShortcuts; return }
+        '^(new|script)$' {
+            $n = $args[1]; if ($n -notmatch '^[A-Za-z0-9_.-]+$') { Warn 'use it like: shortcut new mytool'; return }
+            New-Item -ItemType Directory -Force -Path $mybin | Out-Null
+            $p = Join-Path $mybin "$n.ps1"
+            if (-not (Test-Path $p)) {
+                WriteUtf8 $p "# $n - say what it does here`n# run it by typing: $n`n`n`"hello from $n. you passed: `$args`"`n"
+                Explain "this is a small powershell script. change it, save, then type '$n' to run it."
+            }
+            Ok "your command: $p"; & $env:EDITOR $p; return
+        }
+        default { Warn "don't know '$sub'. see: shortcut --help" }
+    }
+}
+
 function global:note {
     $file = Join-Path $env:MYTERM_STATE 'notes.txt'
     switch ($args[0]) {
@@ -677,6 +747,7 @@ function global:myterm {
     $menu = [ordered]@{
         'start    learn - easy guides (npm, git, docker, hosting...)' = { learn }
         'start    run - what can I run in this folder?' = { run }
+        'start    shortcuts - see them all, add your own' = { shortcut }
         'start    my level: beginner / pro / advanced' = { myterm level }
         'style    colors - pick a color theme' = { theme }
         'style    font - install a nerd font' = { font }
@@ -789,10 +860,12 @@ Set-Alias -Scope Global -Name tssh -Value sshserver -Option AllScope -Force
 Set-Alias -Scope Global -Name up -Value upgrade -Option AllScope -Force
 Set-Alias -Scope Global -Name warp -Value phone -Option AllScope -Force
 
+LoadShortcuts
+
 if ($env:MYTERM_LIBONLY) { return }
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-$env:PATH = "$HOME\.local\bin;$env:PATH"
+$env:PATH = "$(Join-Path $env:MYTERM_STATE 'bin');$HOME\.local\bin;$env:PATH"
 if (-not $env:EDITOR) { $env:EDITOR = if (Has nvim) { 'nvim' } elseif (Has code) { 'code --wait' } else { 'notepad' } }
 
 # colors chosen with theme

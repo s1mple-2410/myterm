@@ -26,6 +26,7 @@ If you're a pro: every menu item is a normal command with flags, nothing is hidd
 - **120+ optional tools** you install only when you want them (`tools`): git, node, python, docker,
   caddy, cloudflared, supabase, mongodb, firebase, AI coding tools, Raspberry Pi extras and lots more
 - **Easy guides** (`learn`) for the stuff nobody explains: npm, git, docker, ssh, putting a site online...
+- **Your own shortcuts in one line**: `shortcut add gs git status`. `shortcut` lists every shortcut, with search
 - **`run`** shows what you can do in any project folder (npm scripts, python, make...) and runs it
 - **Your level**: beginner, pro or advanced. Beginners get little explanations, pros and advanced users get speed
 - **360+ color themes** with a preview before you pick (`theme`)
@@ -35,6 +36,7 @@ If you're a pro: every menu item is a normal command with flags, nothing is hidd
 - **Suggestions as you type** (grey text, press → to accept) and colored commands
 - **Fuzzy menus** everywhere: type a few letters, arrow keys, enter
 - **Android extras**: open settings screens, pull APKs, move files between Termux and your phone
+- **Fast on phones**: zsh plugins load after the prompt shows, and tool setup is saved once instead of redone on every tab
 - **Update alerts**: checks once a day in the background. the dashboard and menu tell you when a new version is out
 - **Safe install**: your old files get backed up, and uninstall puts them back
 
@@ -156,6 +158,7 @@ Every command has `--help`. Here are the main ones. The full list with examples 
 | `learn` | easy guides: terminal basics, git, github, npm, python, docker, ssh, hosting, PATH... |
 | `run` | what can I run in this folder? picks up npm/pnpm/bun, python, make, just, cargo, go, docker compose |
 | `tools` | 120+ tools to install when you want them. `tools lazygit` installs one directly |
+| `shortcut` | see every shortcut (type to search), and add, change or remove your own |
 
 **Look & feel**
 
@@ -232,6 +235,20 @@ The whole list is one text file, [config/tools.txt](config/tools.txt), so adding
 
 ## Shortcuts
 
+Type `shortcut` to see all of them, with search. Making your own takes one line, and it works in zsh,
+fish, PowerShell and CMD:
+
+```bash
+shortcut add gs git status                      # now 'gs' runs 'git status'
+shortcut add serve "python -m http.server 8000"
+shortcut rm gs                                  # remove it
+shortcut edit                                   # change them all in one file
+shortcut new backupphotos                       # make a whole new command (a small script) and open it
+```
+
+Yours live in `~/.config/myterm/shortcuts` (one per line, `name = command`) and your own commands in
+`~/.config/myterm/bin/`. Updates never touch them. These come built in:
+
 | type | to |
 | :-- | :-- |
 | `mkcd foo` | make a folder and go in |
@@ -278,6 +295,7 @@ Some other things you can do:
 
 - **Your own theme:** copy any file from `themes/` into `~/.config/myterm/themes/`, change the colors, then `theme <name>`
 - **Your own art:** `art -a mycat`, paste, then press ctrl+d
+- **Your own shortcuts and commands:** `shortcut add` / `shortcut new` (see [Shortcuts](#shortcuts))
 - **Your own guide:** drop a `.md` file in `~/.config/myterm/learn/` and it shows up in `learn`
 - **Full prompt control:** put your own Starship config at `~/.config/myterm/starship.user.toml`
 - **Turn things off:** `welcome off`, `export MYTERM_NO_AUTOLS=1` (stops the auto file list after `cd`), `NO_COLOR=1`,

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 group_of() {
   case "$1" in
-    myterm|learn|run|tools) echo "0|Start here" ;;
+    myterm|learn|run|tools|shortcut) echo "0|Start here" ;;
     welcome|art|theme|font|style|seticon|setframe|setpill|myname|wallpaper) echo "1|Look & feel" ;;
     files|search|bigfiles|disk|extract|backup|replace|checksum|encrypt|decrypt|note) echo "2|Files" ;;
     copyfile|pastefile|runcopied) echo "3|Clipboard" ;;
