@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+#? langs - which languages a project is written in, like the bar on github
+#?
+#? usage:
+#?   langs            this folder
+#?   langs ~/mysite   another folder
+#?   langs -a         show every language, not just the top 6
+#?   langs -l         one short line (what run shows on top)
+#?
+#? counts the size of the code files, like github does. node_modules, .git, vendor,
+#? build folders, minified files, docs and data (json, yaml, md) are skipped.
+#? new language? add one line to config/languages.txt
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+top=6; dir=.; line=
+for a in "$@"; do case "$a" in -a|--all) top=999 ;; -l|--line) line=1 ;; -h|--help) usage "$0" ;; *) dir="$a" ;; esac; done
+[ -d "$dir" ] || die "no folder called '$dir'"
+w=$(( $(cols) - 4 )); [ "$w" -gt 60 ] && w=60; [ "$w" -lt 20 ] && w=20
+
+cd "$dir" || exit 1
+find . \( -name .git -o -name node_modules -o -name vendor -o -name third_party -o -name .venv -o -name venv \
+          -o -name __pycache__ -o -name dist -o -name build -o -name target -o -name .next -o -name .nuxt \
+          -o -name .cache -o -name .gradle -o -name .idea -o -name .vscode -o -name bower_components \) -prune \
+     -o -type f -size -2000k -exec ls -ln {} + 2>/dev/null |
+awk -v line="$line" -v map="$MYTERM_HOME/config/languages.txt" -v top="$top" -v w="$w" -v nocolor="${NO_COLOR:-}" '
+BEGIN {
+  while ((getline l < map) > 0) { if (l ~ /^#/ || l !~ /\|/) continue; split(l, p, "|"); lang[tolower(p[1])] = p[2] }
+  named["dockerfile"]="Dockerfile"; named["makefile"]="Makefile"; named["gnumakefile"]="Makefile"
+  named["rakefile"]="Ruby"; named["gemfile"]="Ruby"; named["cmakelists.txt"]="CMake"; named["justfile"]="Just"
+}
+{
+  size = $5; path = $0; sub(/^([^ ]+ +){8}/, "", path)
+  n = split(path, parts, "/"); base = parts[n]; lb = tolower(base)
+  if (size == 0 || lb ~ /\.min\.(js|css)$/) next
+  L = ""
+  if (lb in named) L = named[lb]
+  else if (index(base, ".") > 1) { ext = lb; sub(/.*\./, "", ext); if (ext in lang) L = lang[ext] }
+  else if (index(base, ".") == 0) {
+    first = ""; getline first < path; close(path)
+    if (first ~ /^#!/) {
+      if (first ~ /(bash|[\/ ]sh|zsh|ksh|dash)( |$)/) L = "Shell"
+      else if (first ~ /python/) L = "Python"; else if (first ~ /node|deno|bun/) L = "JavaScript"
+      else if (first ~ /fish/) L = "Shell"; else if (first ~ /ruby/) L = "Ruby"; else if (first ~ /perl/) L = "Perl"
+      else if (first ~ /pwsh|powershell/) L = "PowerShell"; else if (first ~ /lua/) L = "Lua"
+    }
+  }
+  if (L == "") next
+  bytes[L] += size; total += size
+}
+END {
+  if (total == 0) { if (!line) print "  no code files here (only data, docs or nothing)."; exit 1 }
+  nl = 0; for (k in bytes) { nl++; names[nl] = k }
+  for (i = 1; i <= nl; i++) for (j = i + 1; j <= nl; j++) if (bytes[names[j]] > bytes[names[i]]) { t = names[i]; names[i] = names[j]; names[j] = t }
+  split("34 32 33 35 36 31 94 92 93 95 96 91", col, " ")
+  other = 0; shown = 0
+  for (i = 1; i <= nl; i++) { if (i <= top) shown = i; else other += bytes[names[i]] }
+  if (line) {
+    out = ""; for (i = 1; i <= shown && i <= 4; i++) out = out (i > 1 ? " · " : "") names[i] " " int(bytes[names[i]] / total * 100 + 0.5) "%"
+    print out; exit 0
+  }
+  bar = ""; used = 0
+  for (i = 1; i <= shown; i++) {
+    cells = int(bytes[names[i]] / total * w + 0.5); if (cells < 1) cells = 1
+    if (used + cells > w) cells = w - used; used += cells
+    seg = ""; for (c = 0; c < cells; c++) seg = seg "█"
+    bar = bar (nocolor ? seg : "\033[" col[(i - 1) % 12 + 1] "m" seg "\033[0m")
+  }
+  if (used < w) { seg = ""; for (c = used; c < w; c++) seg = seg "░"; bar = bar seg }
+  print "  " bar
+  for (i = 1; i <= shown; i++) {
+    dot = nocolor ? "*" : "\033[" col[(i - 1) % 12 + 1] "m●\033[0m"
+    printf "  %s %-18s %5.1f%%\n", dot, names[i], bytes[names[i]] / total * 100
+  }
+  if (other > 0) printf "  %s %-18s %5.1f%%\n", (nocolor ? "*" : "\033[37m●\033[0m"), "Other", other / total * 100
+}'

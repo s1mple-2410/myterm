@@ -27,6 +27,7 @@ If you're a pro: every menu item is a normal command with flags, nothing is hidd
   caddy, cloudflared, supabase, mongodb, firebase, AI coding tools, Raspberry Pi extras and lots more
 - **Easy guides** (`learn`) for the stuff nobody explains: npm, git, docker, ssh, putting a site online...
 - **Your own shortcuts in one line**: `shortcut add gs git status`. `shortcut` lists every shortcut, with search
+- **`langs`** shows which languages a folder is written in (Shell 60% · PowerShell 35%...), like github
 - **`run`** shows what you can do in any project folder (npm scripts, python, make...) and runs it
 - **Your level**: beginner, pro or advanced. Beginners get little explanations, pros and advanced users get speed
 - **360+ color themes** with a preview before you pick (`theme`)
@@ -157,7 +158,8 @@ Every command has `--help`. Here are the main ones. The full list with examples 
 | :-- | :-- |
 | `myterm` | the menu. also `myterm help`, `myterm level`, `myterm update`, `myterm doctor`, `myterm keys` |
 | `learn` | easy guides: terminal basics, git, github, npm, python, docker, ssh, hosting, PATH... |
-| `run` | what can I run in this folder? picks up npm/pnpm/bun, python, make, just, cargo, go, docker compose |
+| `run` | what can I run in this folder? knows npm/pnpm/bun, python, make, just, rust, go, docker, php/laravel, ruby/rails, java (gradle/maven), .net, flutter, deno, elixir, swift, zig, c/c++, hugo, plain html, terraform, jupyter, shell scripts. new types go in [config/projects.txt](config/projects.txt) |
+| `langs` | which languages a project is written in, with % and a colored bar, like on github |
 | `tools` | 120+ tools to install when you want them. `tools lazygit` installs one directly |
 | `shortcut` | see every shortcut (type to search), and add, change or remove your own |
 
@@ -345,6 +347,7 @@ the 16 basic terminal colors, so `theme` recolors *everything*: prompt, menus, d
 | problem | fix |
 | :-- | :-- |
 | icons show as boxes or `?` | run `font`. it installs a Nerd Font and sets it in your terminal app. over ssh, set the font on the computer you type on |
+| the prompt shows `?` instead of icons | type `myterm icons` and answer **n**. you get a plain prompt that works with any font. on first start myterm asks this once by itself |
 | art and icons are `?` on Windows | you're in the old blue console window. open **Windows Terminal** instead (free in the Microsoft Store, built into Windows 11). myterm shows a plain prompt there so it still looks clean. `myterm icons on` / `off` forces it |
 | icons are `?` in VS Code / Cursor | run `font` once. it sets the Nerd Font in the editor's terminal too |
 | colors didn't change (desktop) | some terminals ignore color codes inside tmux. try outside tmux, or set the theme in the terminal app |

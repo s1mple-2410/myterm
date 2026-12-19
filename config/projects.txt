@@ -1,0 +1,66 @@
+# config/projects.txt - project types 'run' knows about. a new one = a few new lines.
+# format: marker|name|what it does|command|windows command (leave empty if the same)
+#   marker:  a file or folder that must be here (globs ok: *.csproj)
+#            add ~text to also need that text inside the file: pubspec.yaml~flutter
+#            use ! to say "only if this is NOT here": !node_modules
+# (npm scripts, python, make, just, cargo, go and docker compose are handled in the code,
+#  because they read targets out of the files.)
+
+# --- php --------------------------------------------------------------
+composer.json|composer-install|download the php packages this project needs|composer install
+artisan|serve|start the laravel site|php artisan serve
+artisan|migrate|update the database tables|php artisan migrate
+# --- ruby -------------------------------------------------------------
+Gemfile|bundle|download the ruby gems this project needs|bundle install
+bin/rails|rails-server|start the rails site|bin/rails server|ruby bin/rails server
+Rakefile|rake-tasks|list the rake tasks|rake -T
+_config.yml~jekyll|jekyll|start the jekyll site (reloads when you save)|bundle exec jekyll serve
+# --- java / kotlin / android -------------------------------------------
+gradlew|gradle-build|build it|./gradlew build|.\gradlew.bat build
+gradlew|gradle-test|run the tests|./gradlew test|.\gradlew.bat test
+gradlew|gradle-run|start it|./gradlew run|.\gradlew.bat run
+gradlew|gradle-tasks|see everything gradle can do|./gradlew tasks|.\gradlew.bat tasks
+pom.xml|mvn-package|build it|mvn package
+pom.xml|mvn-test|run the tests|mvn test
+pom.xml~spring-boot|spring-run|start the spring boot app|mvn spring-boot:run
+# --- .net -------------------------------------------------------------
+*.csproj|dotnet-run|build and start it|dotnet run
+*.csproj|dotnet-test|run the tests|dotnet test
+*.sln|dotnet-build|build everything|dotnet build
+*.fsproj|dotnet-run|build and start it|dotnet run
+# --- dart / flutter -----------------------------------------------------
+pubspec.yaml~flutter|flutter-run|start the app on your phone or emulator|flutter run
+pubspec.yaml~flutter|flutter-get|download the packages|flutter pub get
+pubspec.yaml~flutter|flutter-build|make the android app (apk)|flutter build apk
+pubspec.yaml|dart-run|start it|dart run
+pubspec.yaml|dart-test|run the tests|dart test
+# --- deno / bun ---------------------------------------------------------
+deno.json|deno-tasks|see the deno tasks|deno task
+deno.jsonc|deno-tasks|see the deno tasks|deno task
+# --- elixir / erlang / haskell / swift / zig / nim -----------------------
+mix.exs|mix-deps|download the packages|mix deps.get
+mix.exs|mix-test|run the tests|mix test
+mix.exs~phoenix|phx-server|start the phoenix site|mix phx.server
+stack.yaml|stack-run|build and start it|stack run
+*.cabal|cabal-run|build and start it|cabal run
+Package.swift|swift-run|build and start it|swift run
+Package.swift|swift-test|run the tests|swift test
+build.zig|zig-run|build and start it|zig build run
+*.nimble|nimble-build|build it|nimble build
+# --- c / c++ ------------------------------------------------------------
+CMakeLists.txt|cmake-build|build it (into ./build)|cmake -B build && cmake --build build|cmake -B build; cmake --build build
+meson.build|meson-build|build it (into ./build)|meson setup build && meson compile -C build|meson setup build; meson compile -C build
+# --- websites -----------------------------------------------------------
+hugo.toml|hugo|start the hugo site (reloads when you save)|hugo server
+hugo.yaml|hugo|start the hugo site (reloads when you save)|hugo server
+index.html|share|open this site on your wifi (phone, other pc)|share
+index.html|preview|open index.html in your browser|xdg-open index.html 2>/dev/null || open index.html 2>/dev/null || termux-open index.html|Start-Process index.html
+# --- infra / tasks ------------------------------------------------------
+*.tf|tf-init|get terraform ready (do this first)|terraform init
+*.tf|tf-plan|see what terraform would change|terraform plan
+*.tf|tf-apply|make the changes (asks first)|terraform apply
+Taskfile.yml|task-list|see the tasks|task --list
+Procfile|procfile|start everything in the Procfile|honcho start
+*.ipynb|jupyter|open the notebooks in your browser|jupyter lab
+Vagrantfile|vagrant-up|start the virtual machine|vagrant up
+.devcontainer|devcontainer|open in a dev container (vs code)|code .

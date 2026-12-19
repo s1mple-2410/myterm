@@ -95,6 +95,11 @@ function shortcut
     return $r
 end
 
+# first start: check once that the icons show up (like powerlevel10k's wizard)
+if not test -f $MYTERM_STATE/icons; and isatty stdin; and test "$TERM" != linux
+    $MYTERM_HOME/bin/myterm icons check
+end
+
 # prompt
 if test -f $MYTERM_STATE/starship.user.toml
     set -gx STARSHIP_CONFIG $MYTERM_STATE/starship.user.toml

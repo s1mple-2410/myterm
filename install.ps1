@@ -170,6 +170,8 @@ if ($Preset -ne 'minimal' -and -not (Test-Path (Join-Path $State 'font'))) {
 }
 WriteFragment
 Good "windows terminal: added the 'MyTerm' colors + font to your PowerShell and CMD tabs"
+$fam = Get-Content (Join-Path $State 'font') -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($fam -and -not $DryRun) { FixWtFont $fam }
 
 # --- 6. hook into PowerShell profiles (both 7 and 5.1) --------------------------------
 Step 'powershell profiles'

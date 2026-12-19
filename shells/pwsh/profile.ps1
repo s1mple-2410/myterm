@@ -36,6 +36,20 @@ function script:Has($name) { [bool](BinPath $name) }
 # can this window draw icons and the dot art? windows terminal, vs code, wezterm... yes.
 # the old blue console window can't (no font fallback), so it'd show '?' everywhere.
 # 'myterm icons on/off' overrides the guess.
+# like powerlevel10k's wizard: show the icons once and ask if they look right.
+# the answer is saved, so it's asked only once. 'myterm icons' asks again.
+function script:IconCheck {
+    $g = @(0xE0B6, 0x276F, 0xF07B, 0xE0B4) | ForEach-Object { [string][char]$_ }
+    Write-Host ''
+    Write-Host '  quick check, so your prompt looks right:' -ForegroundColor Blue
+    Write-Host "      $($g[0])" -ForegroundColor Blue -NoNewline; Write-Host ' myterm ' -BackgroundColor DarkBlue -NoNewline; Write-Host $g[3] -ForegroundColor DarkBlue -NoNewline; Write-Host "   $($g[1])   $($g[2])"
+    $a = Read-Host '  do you see a rounded tag, an arrow and a folder (not ? or boxes)? [Y/n]'
+    $v = if ($a -match '^(n|no)$') { 'off' } else { 'on' }
+    WriteUtf8 (Join-Path $env:MYTERM_STATE 'icons') $v
+    if ($v -eq 'off') { Ok "no problem. you get a plain prompt that works with any font. try 'font', then 'myterm icons' to check again." }
+    else { Ok 'great, icons on.' }
+    $v
+}
 function script:Fancy {
     $f = Join-Path $env:MYTERM_STATE 'icons'
     if (Test-Path $f) { return ((Get-Content $f -First 1) -ne 'off') }
@@ -222,6 +236,28 @@ function global:theme {
 # ===========================================================================
 # font
 # ===========================================================================
+# windows terminal: a font named in your own settings.json wins over the one myterm adds,
+# so the new font never shows. find those and offer to switch them (with a backup).
+function script:FixWtFont($family) {
+    $paths = @(
+        (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json'),
+        (Join-Path $env:LOCALAPPDATA 'Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json'),
+        (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\settings.json'))
+    foreach ($sf in $paths) {
+        if (-not (Test-Path $sf)) { continue }
+        $txt = [IO.File]::ReadAllText($sf)
+        $faces = [regex]::Matches($txt, '"face"\s*:\s*"([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne $family } | Select-Object -Unique
+        $old = [regex]::Matches($txt, '"fontFace"\s*:\s*"([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne $family } | Select-Object -Unique
+        if (-not $faces -and -not $old) { continue }
+        Warn "windows terminal has its own font set ($((@($faces) + @($old)) -join ', ')), so it ignores the new one."
+        if (-not (Ask "switch windows terminal to '$family'?" 'y')) { continue }
+        Copy-Item $sf "$sf.myterm-bak" -Force
+        $txt = [regex]::Replace($txt, '("face"\s*:\s*)"[^"]*"', "`$1`"$family`"")
+        $txt = [regex]::Replace($txt, '("fontFace"\s*:\s*)"[^"]*"', "`$1`"$family`"")
+        [IO.File]::WriteAllText($sf, $txt, [Text.UTF8Encoding]::new($false))
+        Ok "windows terminal now uses '$family' (backup: settings.json.myterm-bak)"
+    }
+}
 function global:font {
     $fonts = 'Meslo', 'JetBrainsMono', 'FiraCode', 'CascadiaCode', 'Hack', 'Iosevka', 'UbuntuMono', 'SourceCodePro'
     $name = if ($args[0]) { $args[0] } else { $fonts | Pick --prompt='font > ' --header='all of these are nerd fonts' }
@@ -276,6 +312,7 @@ function global:font {
     }
     WriteUtf8 (Join-Path $env:MYTERM_STATE 'font') $family
     WriteFragment
+    FixWtFont $family
     Ok "installed '$family'. windows terminal uses it in new tabs. other apps: pick it in their font settings."
 }
 
@@ -661,7 +698,57 @@ function global:learn {
 }
 
 # run: see what you can run in this project folder, then run it
+# langs: which languages a folder is written in, like the bar on github (config/languages.txt)
+function script:LangStats($dir) {
+    $map = @{}
+    foreach ($l in [IO.File]::ReadAllLines((Join-Path $env:MYTERM_HOME 'config\languages.txt'))) { if ($l -match '^([^#|]+)\|(.+)$') { $map[$Matches[1].ToLower()] = $Matches[2] } }
+    $named = @{ dockerfile = 'Dockerfile'; makefile = 'Makefile'; gnumakefile = 'Makefile'; rakefile = 'Ruby'; gemfile = 'Ruby'; 'cmakelists.txt' = 'CMake' }
+    $skip = '.git', 'node_modules', 'vendor', 'third_party', '.venv', 'venv', '__pycache__', 'dist', 'build', 'target', '.next', '.nuxt', '.cache', '.gradle', '.idea', '.vscode', 'bower_components'
+    $bytes = @{}; $stack = [Collections.Generic.Stack[string]]::new(); $stack.Push((Resolve-Path $dir).Path)
+    while ($stack.Count) {
+        $d = $stack.Pop()
+        try { foreach ($sub in [IO.Directory]::EnumerateDirectories($d)) { if ([IO.Path]::GetFileName($sub) -notin $skip) { $stack.Push($sub) } } } catch {}
+        try { $files = [IO.DirectoryInfo]::new($d).EnumerateFiles() } catch { continue }
+        foreach ($f in $files) {
+            if ($f.Length -eq 0 -or $f.Length -gt 2MB -or $f.Name -match '\.min\.(js|css)$') { continue }
+            $n = $f.Name.ToLower(); $L = $null
+            if ($named.ContainsKey($n)) { $L = $named[$n] }
+            elseif ($f.Extension) { $L = $map[$f.Extension.TrimStart('.').ToLower()] }
+            else {
+                try { $first = [IO.File]::ReadLines($f.FullName) | Select-Object -First 1 } catch { $first = '' }
+                if ($first -match '^#!') {
+                    $L = switch -regex ($first) { 'bash|[/ ]sh( |$)|zsh|ksh|dash|fish' { 'Shell' } 'python' { 'Python' } 'node|deno|bun' { 'JavaScript' } 'ruby' { 'Ruby' } 'perl' { 'Perl' } 'pwsh|powershell' { 'PowerShell' } 'lua' { 'Lua' } }
+                }
+            }
+            if ($L) { $bytes[$L] += $f.Length }
+        }
+    }
+    $total = ($bytes.Values | Measure-Object -Sum).Sum
+    if (-not $total) { return @() }
+    $bytes.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { [pscustomobject]@{ Name = $_.Key; Pct = $_.Value / $total * 100 } }
+}
+function global:langs {
+    if ($args[0] -in '-h', '--help') { 'langs [folder] [-a] [-l] - which languages a project is written in, like github'; return }
+    $dir = ($args | Where-Object { $_ -notlike '-*' } | Select-Object -First 1); if (-not $dir) { $dir = '.' }
+    $st = @(LangStats $dir)
+    if (-not $st) { if ($args -notcontains '-l') { Say 'no code files here (only data, docs or nothing).' }; return }
+    if ($args -contains '-l') { return (($st | Select-Object -First 4 | ForEach-Object { '{0} {1:N0}%' -f $_.Name, $_.Pct }) -join ' - ') }
+    $top = if ($args -contains '-a') { 999 } else { 6 }
+    $cols = 'Blue', 'Green', 'Yellow', 'Magenta', 'Cyan', 'Red', 'DarkBlue', 'DarkGreen', 'DarkYellow', 'DarkMagenta', 'DarkCyan', 'DarkRed'
+    $w = [Math]::Min(60, [Math]::Max(20, (Cols) - 4)); $used = 0
+    Write-Host '  ' -NoNewline
+    for ($i = 0; $i -lt [Math]::Min($top, $st.Count); $i++) {
+        $c = [Math]::Max(1, [int][Math]::Round($st[$i].Pct / 100 * $w)); if ($used + $c -gt $w) { $c = $w - $used }; $used += $c
+        Write-Host ([string][char]0x2588 * $c) -ForegroundColor $cols[$i % 12] -NoNewline
+    }
+    Write-Host ([string][char]0x2591 * [Math]::Max(0, $w - $used))
+    for ($i = 0; $i -lt [Math]::Min($top, $st.Count); $i++) { Write-Host '  * ' -ForegroundColor $cols[$i % 12] -NoNewline; '{0,-18} {1,5:N1}%' -f $st[$i].Name, $st[$i].Pct }
+    $other = ($st | Select-Object -Skip $top | Measure-Object Pct -Sum).Sum
+    if ($other) { '  * {0,-18} {1,5:N1}%' -f 'Other', $other }
+}
+
 function global:run {
+    if ($args[0] -eq 'langs') { langs; return }
     $o = [System.Collections.Generic.List[object]]::new()
     function Add-Opt($n, $d, $c) { $o.Add([pscustomobject]@{ Name = $n; What = $d; Cmd = $c }) }
     if (Test-Path package.json) {
@@ -694,12 +781,26 @@ function global:run {
     if (@('compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml') | Where-Object { Test-Path $_ }) {
         Add-Opt 'up' 'start all the containers in the background' 'docker compose up -d'; Add-Opt 'down' 'stop them' 'docker compose down'; Add-Opt 'logs' 'watch what they print' 'docker compose logs -f'
     }
+    # everything else: config/projects.txt (php, ruby, java, .net, flutter, hugo...)
+    $seen = @{}
+    foreach ($l in [IO.File]::ReadAllLines((Join-Path $env:MYTERM_HOME 'config\projects.txt'))) {
+        if ($l -match '^\s*(#|$)') { continue }
+        $p = $l -split '\|'; if ($p.Count -lt 4 -or $seen[$p[1]]) { continue }
+        $m = $p[0]; $not = $m.StartsWith('!'); $m = $m.TrimStart('!'); $txt = $null
+        if ($m -match '^(.+?)~(.+)$') { $m = $Matches[1]; $txt = $Matches[2] }
+        $hit = @(Get-Item $m -Force -ErrorAction SilentlyContinue | Where-Object { -not $txt -or (Select-String -LiteralPath $_.FullName -Pattern $txt -SimpleMatch -Quiet) }).Count -gt 0
+        if ($hit -eq $not) { continue }
+        $cmd = if ($p.Count -ge 5 -and $p[4]) { $p[4] } else { $p[3] -replace ' && ', '; ' }
+        Add-Opt $p[1] $p[2] $cmd; $seen[$p[1]] = 1
+    }
+    Get-ChildItem *.ps1 -File -ErrorAction SilentlyContinue | ForEach-Object { Add-Opt $_.BaseName "run the script $($_.Name)" ".\$($_.Name)" }
     if ($o.Count -eq 0) { Say "i don't see a project here (no package.json, python files, Makefile...)."; Say 'go into your project folder first, or try: learn npm'; return }
     $pickName = $args[0]
     if ($pickName -in '-h', '--help') { 'run - see what you can do in this project folder, and run it.'; '  run          pick from the list'; '  run <name>   run one directly (run dev, run test)'; '  run list     print the list'; return }
-    if ($pickName -eq 'list') { $o | ForEach-Object { '  {0,-14} {1}' -f $_.Name, $_.What }; return }
+    $ll = langs -l
+    if ($pickName -eq 'list') { if ($ll) { Write-Host "  written in: $ll`n" -ForegroundColor DarkGray }; $o | ForEach-Object { '  {0,-14} {1}' -f $_.Name, $_.What }; return }
     if (-not $pickName) {
-        $sel = $o | ForEach-Object { '{0,-14} {1}' -f $_.Name, $_.What } | Pick --prompt='run > ' --header='enter = run it'
+        $sel = $o | ForEach-Object { '{0,-14} {1}' -f $_.Name, $_.What } | Pick --prompt='run > ' --header="$(if ($ll) { "$ll   |   " })enter = run it"
         if (-not $sel) { return }
         $pickName = ($sel -split '\s+')[0]
     }
@@ -897,6 +998,7 @@ function global:myterm {
     $menu = [ordered]@{
         'start    learn - easy guides (npm, git, docker, hosting...)' = { learn }
         'start    run - what can I run in this folder?' = { run }
+        'start    langs - which languages is this project in?' = { langs }
         'start    shortcuts - see them all, add your own' = { shortcut }
         'start    my level: beginner / pro / advanced' = { myterm level }
         'style    colors - pick a color theme' = { theme }
@@ -948,7 +1050,7 @@ function global:myterm {
                 'on' { WriteUtf8 $f 'on'; Ok 'icons and art: on. open a new tab.' }
                 'off' { WriteUtf8 $f 'off'; Ok 'plain mode: on. open a new tab.' }
                 'auto' { Remove-Item $f -ErrorAction SilentlyContinue; Ok 'myterm decides by itself again.' }
-                default { "icons now: $(if (Fancy) { 'on' } else { 'off' })   change: myterm icons on | off | auto" }
+                default { [void](IconCheck); Say 'open a new tab to see it.' }
             }
             return
         }
@@ -1051,6 +1153,7 @@ if (Get-Module PSReadLine) {
 $zInit = CachedInit zoxide 'init', 'powershell', '--cmd', 'cd'
 if ($zInit) { . $zInit }
 
+if (-not (Test-Path (Join-Path $env:MYTERM_STATE 'icons')) -and (Fancy) -and -not [Console]::IsInputRedirected) { [void](IconCheck) }
 $userToml = Join-Path $env:MYTERM_STATE 'starship.user.toml'
 $env:STARSHIP_CONFIG = if (Test-Path $userToml) { $userToml } elseif (-not (Fancy)) { Join-Path $env:MYTERM_HOME 'config\starship-plain.toml' } else { $PromptOut }
 if (-not (Test-Path $PromptOut)) { PromptBuild }

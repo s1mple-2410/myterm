@@ -121,6 +121,8 @@ _myterm_shortcuts
 shortcut() { command shortcut "$@"; local r=$?; _myterm_shortcuts; [[ $1 == rm || $1 == remove || $1 == del ]] && unalias -- "$2" 2>/dev/null; return $r; }
 
 # --- prompt (starship) -------------------------------------------------------
+# first start: check once that the icons show up (like powerlevel10k's wizard)
+[[ ! -f "$MYTERM_STATE/icons" && -t 0 && $TERM != linux ]] && "$MYTERM_HOME/bin/myterm" icons check
 if [[ -f "$MYTERM_STATE/starship.user.toml" ]]; then
   export STARSHIP_CONFIG="$MYTERM_STATE/starship.user.toml"
 else

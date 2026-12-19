@@ -1,0 +1,91 @@
+# config/languages.txt - file ending -> language, for 'langs' (the github-style language bar)
+# format: ending|Language       (one per line. a new language = one new line)
+# files with no ending (like bin/myterm) are checked by their first line (#!/usr/bin/env bash...).
+# like github, data and docs (json, yaml, md, txt) are not counted.
+sh|Shell
+bash|Shell
+zsh|Shell
+ksh|Shell
+fish|Shell
+ps1|PowerShell
+psm1|PowerShell
+psd1|PowerShell
+cmd|Batchfile
+bat|Batchfile
+lua|Lua
+py|Python
+pyw|Python
+ipynb|Jupyter Notebook
+js|JavaScript
+mjs|JavaScript
+cjs|JavaScript
+jsx|JavaScript
+ts|TypeScript
+mts|TypeScript
+cts|TypeScript
+tsx|TypeScript
+html|HTML
+htm|HTML
+css|CSS
+scss|SCSS
+sass|Sass
+less|Less
+vue|Vue
+svelte|Svelte
+astro|Astro
+php|PHP
+rb|Ruby
+erb|HTML+ERB
+go|Go
+rs|Rust
+java|Java
+kt|Kotlin
+kts|Kotlin
+scala|Scala
+groovy|Groovy
+gradle|Groovy
+swift|Swift
+m|Objective-C
+mm|Objective-C++
+c|C
+h|C
+cpp|C++
+cc|C++
+cxx|C++
+hpp|C++
+hh|C++
+cs|C#
+fs|F#
+vb|Visual Basic .NET
+dart|Dart
+ex|Elixir
+exs|Elixir
+erl|Erlang
+hs|Haskell
+ml|OCaml
+clj|Clojure
+cljs|Clojure
+el|Emacs Lisp
+lisp|Common Lisp
+r|R
+jl|Julia
+pl|Perl
+pm|Perl
+zig|Zig
+nim|Nim
+v|V
+sol|Solidity
+sql|SQL
+tf|HCL
+hcl|HCL
+nix|Nix
+vim|Vim Script
+asm|Assembly
+s|Assembly
+mk|Makefile
+cmake|CMake
+dockerfile|Dockerfile
+proto|Protocol Buffer
+graphql|GraphQL
+gql|GraphQL
+tex|TeX
