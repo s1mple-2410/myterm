@@ -61,7 +61,7 @@ If you're a pro: every menu item is a normal command with flags, nothing is hidd
 ### Android (Termux) · Raspberry Pi · Linux · macOS · WSL
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Reinhart-py/myterm/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/s1mple-2410-py/myterm/main/install.sh | bash
 ```
 
 It asks you 4 things: how much to install, which shell, your name, and your level.
@@ -78,7 +78,7 @@ Just press enter for the defaults if you're not sure.
 Open **PowerShell** (Windows Terminal is best) and paste:
 
 ```powershell
-irm https://raw.githubusercontent.com/Reinhart-py/myterm/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/s1mple-2410-py/myterm/main/install.ps1 | iex
 ```
 
 This sets up PowerShell 7, Windows PowerShell **and** CMD in one go. It also adds the colors
