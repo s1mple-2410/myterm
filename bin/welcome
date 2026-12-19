@@ -107,16 +107,20 @@ W=$(cols)
 art="$MYTERM_STATE/art.txt"
 [ -f "$art" ] || art="$MYTERM_HOME/assets/ascii/default.txt"
 A=0; [ -f "$art" ] && A=$(text_width "$art")
-LABEL=10                         # "storage   " - label column
-I=$((LABEL + 22))                # roughly how wide the info column wants to be
+LABEL=8                          # "storage " - label column
+GAP=2                            # space between the art and the info
+# how wide the values really are (a phone name, "Android 14"...), so we don't reserve more than needed
+V=0; for x in "${info[@]}"; do v="${x#*|}"; [ "${#v}" -gt "$V" ] && V=${#v}; done
+# side by side looks best, so we allow cutting long values down to 12 chars before giving up on it
+need=$V; [ "$need" -gt 12 ] && need=12
 
-if [ "$A" -gt 0 ] && [ "$W" -ge $((2 + A + 3 + I)) ]; then layout=side
+if [ "$A" -gt 0 ] && [ "$W" -ge $((2 + A + GAP + LABEL + need)) ]; then layout=side
 elif [ "$A" -gt 0 ] && [ "$W" -ge $((A + 2)) ]; then layout=stack
 else layout=info
 fi
 
 # how much room a value gets before we cut it with "…"
-if [ "$layout" = side ]; then room=$((W - 2 - A - 3 - LABEL - 1)); else room=$((W - 2 - LABEL - 1)); fi
+if [ "$layout" = side ]; then room=$((W - 2 - A - GAP - LABEL)); else room=$((W - 2 - LABEL - 1)); fi
 [ "$room" -lt 8 ] && room=8
 
 info_line() {
@@ -130,7 +134,7 @@ case "$layout" in
   side)
     # print each art line, then jump the cursor to a fixed column for the info.
     # jumping (instead of padding with spaces) keeps emoji/wide-char art lined up.
-    col=$((2 + A + 4))
+    col=$((2 + A + GAP + 1))
     art_lines=(); while IFS= read -r l || [ -n "$l" ]; do art_lines+=("${l%$'\r'}"); done <"$art"
     n=${#art_lines[@]}; [ ${#info[@]} -gt "$n" ] && n=${#info[@]}
     i=0

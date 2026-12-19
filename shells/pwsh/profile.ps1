@@ -272,16 +272,18 @@ function global:welcome {
     if (-not (Test-Path $artFile)) { $artFile = Join-Path $env:MYTERM_HOME 'assets\ascii\default.txt' }
     $art = @(); if (Test-Path $artFile) { $art = @(Get-Content $artFile -Encoding UTF8) }
     $A = ($art | Measure-Object -Property Length -Maximum).Maximum; if (-not $A) { $A = 0 }
-    $W = Cols; $L = 10
-    $layout = if ($A -and $W -ge (2 + $A + 3 + $L + 22)) { 'side' } elseif ($A -and $W -ge ($A + 2)) { 'stack' } else { 'info' }
-    $room = if ($layout -eq 'side') { $W - 2 - $A - 3 - $L - 1 } else { $W - 2 - $L - 1 }; if ($room -lt 8) { $room = 8 }
+    $W = Cols; $L = 8; $G = 2
+    # reserve only as much as the values need (max 12 before cutting), so art + info fit side by side on narrow screens
+    $V = ($info | ForEach-Object { ([string]$_[1]).Length } | Measure-Object -Maximum).Maximum; $need = [Math]::Min([int]$V, 12)
+    $layout = if ($A -and $W -ge (2 + $A + $G + $L + $need)) { 'side' } elseif ($A -and $W -ge ($A + 2)) { 'stack' } else { 'info' }
+    $room = if ($layout -eq 'side') { $W - 2 - $A - $G - $L } else { $W - 2 - $L - 1 }; if ($room -lt 8) { $room = 8 }
     function InfoLine($pair) {
         $v = [string]$pair[1]; if ($v.Length -gt $room) { $v = $v.Substring(0, $room - 1) + '~' }
         "$ESC[90m{0,-$L}$ESC[0m{1}" -f $pair[0], $v
     }
     Write-Host ''
     if ($layout -eq 'side') {
-        $n = [Math]::Max($art.Count, $info.Count); $col = 2 + $A + 4
+        $n = [Math]::Max($art.Count, $info.Count); $col = 2 + $A + $G + 1
         for ($i = 0; $i -lt $n; $i++) {
             $line = "  $ESC[34m$(if ($i -lt $art.Count) { $art[$i] })$ESC[0m"
             if ($i -lt $info.Count) { $line += "`r$ESC[$($col)G" + (InfoLine $info[$i]) }
