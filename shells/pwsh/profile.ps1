@@ -16,7 +16,37 @@ $script:ESC = [char]27
 # ===========================================================================
 # helpers
 # ===========================================================================
-function script:Has($name) { [bool](Get-Command $name -CommandType Application -ErrorAction SilentlyContinue) }
+# asking powershell 'is X installed?' is slow (~150ms each). instead we check the folders on PATH
+# for the exact file name (a few ms) and remember the answer. ResetHas after installing something.
+$script:Bins = @{}
+function script:ResetHas { $script:Bins = @{} }
+function script:BinPath($name) {
+    if ($script:Bins.ContainsKey($name)) { return $script:Bins[$name] }
+    $exts = if ($env:OS -eq 'Windows_NT') { '.exe', '.cmd', '.bat', '.com' } else { '' }
+    $found = $null
+    foreach ($d in @([IO.Path]::Combine($HOME, '.local', 'bin')) + ($env:PATH -split [IO.Path]::PathSeparator)) {
+        if (-not $d) { continue }
+        foreach ($e in $exts) { $f = [IO.Path]::Combine($d, "$name$e"); if ([IO.File]::Exists($f)) { $found = $f; break } }
+        if ($found) { break }
+    }
+    $script:Bins[$name] = $found
+    $found
+}
+function script:Has($name) { [bool](BinPath $name) }
+# tools like starship and zoxide print their setup code each time you ask (slow). save it once,
+# and only make it again when the tool itself gets updated.
+function script:CachedInit($exe, [string[]]$initArgs) {
+    $src = BinPath $exe; if (-not $src) { return $null }
+    $dir = Join-Path $env:MYTERM_STATE 'cache'
+    $f = Join-Path $dir "$exe-init.ps1"
+    $stamp = "# from: $src $((Get-Item $src).LastWriteTimeUtc.Ticks) $($initArgs -join ' ')"
+    if ((Test-Path $f) -and ([IO.File]::ReadLines($f) | Select-Object -First 1) -eq $stamp) { return $f }
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $code = & $src @initArgs | Out-String
+    if (-not $code.Trim()) { return $null }
+    [IO.File]::WriteAllText($f, "$stamp`n$code", [Text.UTF8Encoding]::new($false))
+    $f
+}
 function script:Say($t)  { Write-Host ":: " -ForegroundColor Blue -NoNewline; Write-Host $t }
 function script:Ok($t)   { Write-Host "ok " -ForegroundColor Green -NoNewline; Write-Host $t }
 function script:Warn($t) { Write-Host "!! " -ForegroundColor Yellow -NoNewline; Write-Host $t }
@@ -226,7 +256,9 @@ function global:welcome {
     $up = [TimeSpan]::FromMilliseconds($ms)
     $upText = $(if ($up.Days) { "$($up.Days)d " }) + "$($up.Hours)h $($up.Minutes)m"
     $ram = ''
-    try { $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop; $ram = '{0:N1}G / {1:N1}G' -f (($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB), ($os.TotalVisibleMemorySize / 1MB) } catch {}
+    # fast way first (powershell 7). the WMI way below takes ~300ms
+    try { [GC]::Collect(0); $gi = [GC]::GetGCMemoryInfo(); if ($gi.TotalAvailableMemoryBytes) { $ram = '{0:N1}G / {1:N1}G' -f ($gi.MemoryLoadBytes / 1GB), ($gi.TotalAvailableMemoryBytes / 1GB) } } catch {}
+    if (-not $ram) { try { $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop; $ram = '{0:N1}G / {1:N1}G' -f (($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB), ($os.TotalVisibleMemorySize / 1MB) } catch {} }
     $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($HOME))
     $disk = '{0:N0}G / {1:N0}G' -f (($drive.TotalSize - $drive.AvailableFreeSpace) / 1GB), ($drive.TotalSize / 1GB)
     $name = Get-Content (Join-Path $env:MYTERM_STATE 'name') -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -569,7 +601,10 @@ function global:tools {
     foreach ($n in $names) {
         $t = ToolRows | Where-Object Name -EQ $n | Select-Object -First 1
         if (-not $t) { Warn "no tool called '$n'. see: tools list"; $failed += $n; continue }
-        if (ToolInstall $t) { $done += $t } else { $failed += $n }
+        $okInst = ToolInstall $t
+        # new programs land in new folders. re-read PATH and the program list so they work right away
+        $env:PATH = (@([Environment]::GetEnvironmentVariable('PATH', 'Machine'), [Environment]::GetEnvironmentVariable('PATH', 'User'), $env:PATH) -join ';'); ResetHas
+        if ($okInst) { $done += $t } else { $failed += $n }
     }
     if ($done) {
         ''; Ok "installed. here's how to start:"
@@ -625,19 +660,15 @@ function global:cheat($cmd) { (Invoke-WebRequest "https://cheat.sh/$cmd" -UseBas
 function global:pwshrc { & $env:EDITOR $PROFILE }
 function global:reload! { . $PROFILE }
 function global:ft { search @args }
-if (Has eza) {
-    function global:ls { eza --icons=auto --group-directories-first @args }
-    function global:la { eza --icons=auto -la --group-directories-first --git @args }
-    function global:l { la @args }
-    function global:lt { eza --icons=auto --tree --level=2 @args }
-} else {
-    function global:ls { Get-ChildItem @args }
-    function global:la { Get-ChildItem -Force @args }
-    function global:l { la @args }
-}
-if (Has bat) { function global:cat { bat -pp @args } } else { function global:cat { Get-Content @args } }
-if (Has nvim) { function global:v { nvim @args }; function global:vi { nvim @args }; function global:vim { nvim @args } }
-else { function global:v { notepad @args } }
+# these pick eza/bat/nvim when you run them, not at startup, so a new tab opens faster
+function global:ls { if (Has eza) { eza --icons=auto --group-directories-first @args } else { Get-ChildItem @args } }
+function global:la { if (Has eza) { eza --icons=auto -la --group-directories-first --git @args } else { Get-ChildItem -Force @args } }
+function global:l { la @args }
+function global:lt { if (Has eza) { eza --icons=auto --tree --level=2 @args } else { Get-ChildItem -Recurse -Depth 1 @args } }
+function global:cat { if (Has bat) { bat -pp @args } else { Get-Content @args } }
+function global:v { if (Has nvim) { nvim @args } else { notepad @args } }
+function global:vi { v @args }
+function global:vim { v @args }
 
 # ===========================================================================
 # myterm: menu, help, update, doctor, uninstall
@@ -769,8 +800,10 @@ $osc = Join-Path $env:MYTERM_STATE 'colors.osc'
 if (Test-Path $osc) { [Console]::Write((ReadUtf8 $osc)) }
 
 # suggestions as you type + nicer completion
-if (Get-Module -ListAvailable PSReadLine) {
-    Import-Module PSReadLine
+# powershell already loads PSReadLine in a normal window. only load it if it's not there
+# (checking with -ListAvailable scans every module folder, which is slow)
+if (-not (Get-Module PSReadLine)) { Import-Module PSReadLine -ErrorAction SilentlyContinue }
+if (Get-Module PSReadLine) {
     Set-PSReadLineOption -EditMode Windows -BellStyle None -HistoryNoDuplicates
     try { Set-PSReadLineOption -PredictionSource History -Colors @{ InlinePrediction = "$ESC[90m"; Command = "$ESC[34m"; Parameter = "$ESC[37m"; String = "$ESC[32m" } } catch {}
     Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
@@ -779,11 +812,13 @@ if (Get-Module -ListAvailable PSReadLine) {
     Set-PSReadLineKeyHandler -Chord 'Alt+m' -ScriptBlock { [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine(); [Microsoft.PowerShell.PSConsoleReadLine]::Insert('myterm'); [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine() }
 }
 
-if (Has zoxide) { Invoke-Expression (& { (zoxide init powershell --cmd cd | Out-String) }) }
+$zInit = CachedInit zoxide 'init', 'powershell', '--cmd', 'cd'
+if ($zInit) { . $zInit }
 
 $userToml = Join-Path $env:MYTERM_STATE 'starship.user.toml'
 $env:STARSHIP_CONFIG = if (Test-Path $userToml) { $userToml } else { $PromptOut }
 if (-not (Test-Path $PromptOut)) { PromptBuild }
-if (Has starship) { Invoke-Expression (& starship init powershell --print-full-init | Out-String) }
+$sInit = CachedInit starship 'init', 'powershell', '--print-full-init'
+if ($sInit) { . $sInit }
 
 welcome --startup
