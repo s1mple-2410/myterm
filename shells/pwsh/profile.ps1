@@ -248,6 +248,19 @@ function script:FixWtFont($family) {
         $txt = [IO.File]::ReadAllText($sf)
         $faces = [regex]::Matches($txt, '"face"\s*:\s*"([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne $family } | Select-Object -Unique
         $old = [regex]::Matches($txt, '"fontFace"\s*:\s*"([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne $family } | Select-Object -Unique
+        # tabs opened straight from pwsh.exe / cmd.exe (windows 11 does that) use the "defaults"
+        # section, not the PowerShell/CMD profiles. no font there = the normal font = boxes.
+        if ($txt -match '"defaults"\s*:\s*\{' -and $txt -notmatch '"defaults"\s*:\s*\{[^{}]*"font') {
+            if (Ask "windows terminal: use '$family' for every tab (also ones opened from pwsh.exe)?" 'y') {
+                Copy-Item $sf "$sf.myterm-bak" -Force
+                $txt = [regex]::Replace($txt, '"defaults"\s*:\s*\{', "`"defaults`": {`n            `"font`": { `"face`": `"$family`" },", 1)
+                $txt = $txt -replace '(\{ "face": "[^"]+" \},)(\s*\})', '{ "face": "PLACEHOLDER" }$2'
+                $txt = $txt.Replace('{ "face": "PLACEHOLDER" }', "{ `"face`": `"$family`" }")
+                [IO.File]::WriteAllText($sf, $txt, [Text.UTF8Encoding]::new($false))
+                Ok "windows terminal: every tab uses '$family' now (backup: settings.json.myterm-bak)"
+                $faces = [regex]::Matches($txt, '"face"\s*:\s*"([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne $family } | Select-Object -Unique
+            }
+        }
         if (-not $faces -and -not $old) { continue }
         Warn "windows terminal has its own font set ($((@($faces) + @($old)) -join ', ')), so it ignores the new one."
         if (-not (Ask "switch windows terminal to '$family'?" 'y')) { continue }
@@ -1130,6 +1143,10 @@ LoadShortcuts
 if ($env:MYTERM_LIBONLY) { return }
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
+# opened from the start menu or by clicking pwsh.exe, powershell starts inside its own program
+# folder (C:\Program Files\WindowsApps\..., read only). start in your home folder instead.
+$here = (Get-Location).Path
+if ($here -like "$env:ProgramFiles*" -or $here -like "${env:ProgramFiles(x86)}*" -or $here -like "$env:SystemRoot*" -or $here -eq $PSHOME) { Set-Location $HOME }
 $env:PATH = "$(Join-Path $env:MYTERM_STATE 'bin');$HOME\.local\bin;$env:PATH"
 if (-not $env:EDITOR) { $env:EDITOR = if (Has nvim) { 'nvim' } elseif (Has code) { 'code --wait' } else { 'notepad' } }
 
