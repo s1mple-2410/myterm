@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+#? beam - use this terminal from a browser on another device (same wifi)
+#?
+#? usage:
+#?   beam          view-only: the other device can watch, not type
+#?   beam --write  let the other device type too
+#?   beam 9000     pick the port (default 7681)
+#?
+#? a random password is made every time and shown on screen.
+#? only use it on wifi you trust. ctrl+c stops it.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+want ttyd
+write=""; port=7681
+for a in "$@"; do case "$a" in --write|-w) write=-W ;; [0-9]*) port="$a" ;; esac; done
+pass=$(LC_ALL=C tr -dc 'a-zA-Z0-9' </dev/urandom 2>/dev/null | head -c 10)
+[ -n "$pass" ] || pass="beam$RANDOM$RANDOM"
+sh_cmd="${SHELL:-bash}"
+
+rule
+say "open this on the other device:  http://$(local_ip):$port"
+say "user: me    password: $pass"
+[ -n "$write" ] && warn "typing is ON. anyone with the password controls this terminal." || say "view only. run 'beam --write' to allow typing."
+rule
+exec ttyd $write -p "$port" -c "me:$pass" -t fontSize=15 -t 'theme={"background":"#24273a"}' "$sh_cmd"

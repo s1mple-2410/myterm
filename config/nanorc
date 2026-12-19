@@ -1,0 +1,6 @@
+set linenumbers
+set softwrap
+set matchbrackets "(<[{)>]}"
+set tabsize 4
+set constantshow
+set autoindent

@@ -1,0 +1,258 @@
+#!/usr/bin/env bash
+#? myterm - the main command. start here if you forget anything.
+#?
+#? usage:
+#?   myterm             open the menu (or press alt+m anywhere)
+#?   myterm help        list every command, grouped, with one line each
+#?   myterm update      pull the latest version and rebuild your prompt
+#?   myterm doctor      check what's installed and what's missing
+#?   myterm version     show which version you're on
+#?   myterm keys        list the keyboard shortcuts
+#?   myterm uninstall   remove everything and put your old files back
+#?
+#? every command also has its own help:  <command> --help
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+MYTERM_NO_HELP=1 . "$MYTERM_HOME/core/lib.sh"
+
+# name|what it does|group|where it works (all, android)
+COMMANDS='
+dash|welcome dashboard. "dash off" hides it on startup|look|all
+kawai|pick the ascii art on the dashboard|look|all
+setstyle|pick a color theme (360+), live preview|look|all
+setlook|change the font (nerd fonts)|look|all
+setprompt|change the prompt look from one menu|look|all
+seticon|change the prompt arrow, e.g. seticon λ|look|all
+setframe|change the lines around the prompt|look|all
+setpill|change the rounded ends of the prompt blocks|look|all
+setname|change the name on the dashboard|look|all
+setbg|set a wallpaper behind the terminal|look|android
+peek|browse files with a preview|files|all
+ftext|search text inside files, with a preview|files|all
+findbig|list files bigger than 100MB (or any size)|files|all
+duf|biggest things in a folder|files|all
+extract|unpack any archive: zip, tar, 7z, rar...|files|all
+backup|make a timestamped copy of a file or folder|files|all
+freplace|find & replace text in many files (asks first)|files|all
+checksum|md5/sha1/sha256 of a file|files|all
+encrypt|lock a file with a password (aes-256)|files|all
+decrypt|unlock a file made by encrypt|files|all
+note|quick notes. "note buy milk", then "note" to read|files|all
+warp|move files between termux and phone storage|files|android
+copyclip|copy a file into the clipboard|clip|all
+rep|save the clipboard into a file|clip|all
+runclip|run python code from the clipboard|clip|all
+host|serve the current folder (or start the project)|net|all
+beam|use this terminal from a browser on your wifi|net|all
+reveal|show your local and public ip|net|all
+tssh|start/stop an ssh server|net|all
+ninja|pick and install 30+ handy tools|system|all
+up|update all your system packages|system|all
+scrub|clear caches and leftover junk|system|all
+fkill|pick running programs and stop them|system|all
+gfix|apply sensible git settings (asks first)|system|all
+setrepo|pick the fastest termux mirror|system|android
+amv|open android settings screens from the terminal|android|android
+snatch|copy an installed app'"'"'s apk here|android|android
+myterm|help, update, doctor, uninstall|system|all
+'
+
+# shell shortcuts (aliases/functions) that live in your shell config
+SHORTCUTS='
+mkcd <dir>|make a folder and go into it
+cpg / mvg|copy/move, then go to the destination folder
+cd <name>|smart cd (zoxide). remembers where you have been
+.. / ... / ....|go up 1, 2, 3 folders
+ls / la / lt|list files (eza with icons), long list, tree
+cat|bat with colors
+q / c|exit / clear
+g ga gc gp gl|git, add all, commit -m, push, pull
+v|open neovim (or your $EDITOR)
+gco gb glog|git checkout, branches, pretty log
+gundo|undo the last commit (keeps your changes)
+lg|lazygit
+x / bk|extract / backup
+serve|share this folder (same as host)
+t|tmux: join the "main" session or start it
+cheat <cmd>|quick examples for any command
+please|run your last command again with sudo
+weather / now|weather here / date and time
+path|show your PATH, one folder per line
+reload!|restart the shell to load changes
+esc esc|put sudo in front of the current line
+alt+m|open the myterm menu
+off|uninstall myterm
+'
+
+group_title() {
+  case "$1" in
+    look) echo "look & feel" ;; files) echo "files" ;; clip) echo "clipboard" ;;
+    net) echo "network" ;; system) echo "system" ;; android) echo "android only" ;;
+  esac
+}
+
+show_help() {
+  local W name_w=10 g line name desc where room
+  W=$(cols)
+  room=$((W - name_w - 4)); [ "$room" -lt 20 ] && room=20
+  printf '\n  %smyterm%s - every command has --help for details\n' "$c_b" "$c_0"
+  for g in look files clip net system android; do
+    printf '\n  %s%s%s\n' "$c_acc" "$(group_title "$g")" "$c_0"
+    printf '%s\n' "$COMMANDS" | while IFS='|' read -r name desc grp where; do
+      [ "$grp" = "$g" ] || continue
+      # android-only commands are dimmed when you're not on android
+      if [ "$where" = android ] && ! is_android; then
+        printf '  %s%-*s %s%s\n' "$c_dim" "$name_w" "$name" "$(printf '%s' "$desc" | cut -c1-"$room")" "$c_0"
+      elif [ "$W" -lt 50 ]; then
+        # phone in portrait: name on one line, description under it
+        printf '  %s%s%s\n    %s\n' "$c_b" "$name" "$c_0" "$desc"
+      else
+        printf '  %s%-*s%s %s\n' "$c_b" "$name_w" "$name" "$c_0" "$(printf '%s' "$desc" | cut -c1-"$room")"
+      fi
+    done
+  done
+  printf '\n  %sshortcuts%s\n' "$c_acc" "$c_0"
+  printf '%s\n' "$SHORTCUTS" | while IFS='|' read -r name desc; do
+    [ -n "$name" ] || continue
+    if [ "$W" -lt 50 ]; then printf '  %s%s%s\n    %s\n' "$c_b" "$name" "$c_0" "$desc"
+    else printf '  %s%-16s%s %s\n' "$c_b" "$name" "$c_0" "$desc"; fi
+  done
+  printf '\n  full guide: %s/docs/COMMANDS.md\n\n' "$MYTERM_HOME"
+}
+
+doctor() {
+  local t missing=0
+  printf '\n  %sdevice%s  %s %s\n' "$c_b" "$c_0" "$(uname -s)" "$(is_termux && echo '(termux)')"
+  printf '  %shome%s    %s\n\n' "$c_b" "$c_0" "$MYTERM_HOME"
+  for t in git curl starship fzf zoxide eza bat rg fd fastfetch atuin nvim zsh fish; do
+    if has "$t"; then printf '  %sok%s       %s\n' "$c_ok" "$c_0" "$t"
+    elif [ "$t" = bat ] && has batcat; then printf '  %sok%s       bat (as batcat)\n' "$c_ok" "$c_0"
+    elif [ "$t" = fd ] && has fdfind; then printf '  %sok%s       fd (as fdfind)\n' "$c_ok" "$c_0"
+    else printf '  %smissing%s  %-10s %sinstall: %s%s\n' "$c_warn" "$c_0" "$t" "$c_dim" "$(install_hint "$t")" "$c_0"; missing=$((missing + 1))
+    fi
+  done
+  if is_termux; then
+    has termux-clipboard-get && printf '  %sok%s       termux-api\n' "$c_ok" "$c_0" \
+      || printf '  %smissing%s  termux-api %s(also install the Termux:API app)%s\n' "$c_warn" "$c_0" "$c_dim" "$c_0"
+  fi
+  printf '\n'
+  [ "$missing" -eq 0 ] && ok "all good." || say "$missing optional tool(s) missing. things still work, some commands will just ask to install them."
+}
+
+# ---------------------------------------------------------------------------
+# the menu. one place to reach everything, so nobody has to remember names.
+# each row: category|what you see|what runs. "ASK:question:command" asks first.
+# ---------------------------------------------------------------------------
+MENU='
+style|colors - pick a color theme|setstyle
+style|font - pick a nerd font|setlook
+style|prompt - arrow, frame, pill shape|setprompt
+style|ascii art on the dashboard|kawai
+style|your name on the dashboard|ASK:your name:setname
+style|dashboard on startup: turn off|dash off
+style|dashboard on startup: turn on|dash on
+style|wallpaper (android)|setbg
+style|reset colors and prompt to default|RESET
+install|tools - pick from 40+ (git, python, ffmpeg...)|ninja
+install|update system packages|up
+install|update myterm itself|myterm update
+install|check what is installed|myterm doctor
+files|browse files with preview|peek
+files|search text inside files|ASK:text to find:ftext
+files|find big files|findbig
+files|biggest things in this folder|duf
+files|quick notes - show|note
+files|quick notes - add|ASK:note:note
+files|unpack an archive|PICKFILE:extract
+files|back up a file or folder|PICKFILE:backup
+android|android settings screens|amv
+android|copy an app apk here|snatch
+android|bring files from phone storage|warp in
+android|send files to phone downloads|warp out
+android|fastest package mirror|setrepo
+network|my ip addresses|reveal
+network|share this folder on wifi|host
+network|terminal in a browser (view only)|beam
+network|ssh server - start|tssh start
+network|ssh server - stop|tssh stop
+system|stop running programs|fkill
+system|clean caches|scrub
+system|git good defaults|gfix
+help|all commands|myterm help
+help|keyboard shortcuts|myterm keys
+help|uninstall myterm|myterm uninstall
+'
+
+keys() {
+  cat <<KEYS
+
+  ${c_b}anywhere${c_0}
+  alt+m         open the myterm menu
+  ctrl+r        search your command history
+  ctrl+t        pick a file and paste its path
+  alt+c         pick a folder and go there
+  tab           complete commands, files, options
+  right arrow   accept the grey suggestion
+  alt+.         paste the last word of the previous command
+  ctrl+a / e    jump to start / end of the line
+  ctrl+w        delete the word before the cursor
+  ctrl+l        clear the screen
+  ctrl+x ctrl+e edit the command in your editor (zsh)
+  ctrl+left/right  jump one word
+  esc esc       put "sudo" in front of the line
+
+  ${c_b}in every list/menu${c_0}
+  type          search
+  up / down     move
+  tab           mark more than one (where allowed)
+  enter         choose
+  esc           cancel
+
+KEYS
+}
+
+menu() {
+  local row label cmd input f
+  is_android && android_rows=1 || android_rows=0
+  row=$(printf '%s\n' "$MENU" | grep -v '^$' \
+    | { [ "$android_rows" = 1 ] && cat || grep -v '^android|' | grep -v '(android)'; } \
+    | awk -F'|' '{printf "%-8s %s\t%s\n", $1, $2, $3}' \
+    | pick --delimiter='\t' --with-nth=1 --prompt="myterm > " \
+           --header="type to search   enter = open   esc = close") || return 0
+  cmd=$(printf '%s' "$row" | cut -f2)
+  label=$(printf '%s' "$row" | cut -f1 | sed 's/^[a-z]* *//')
+  case "$cmd" in
+    ASK:*)
+      q=${cmd#ASK:}; q=${q%%:*}; cmd=${cmd#ASK:*:}
+      printf '%s ' "${c_acc}??${c_0} $q:"; read -r input
+      [ -n "$input" ] || return 0
+      "$MYTERM_HOME/bin/$cmd" "$input" ;;
+    PICKFILE:*)
+      f=$(ls -A | pick --prompt="${cmd#PICKFILE:} > ") || return 0
+      "$MYTERM_HOME/bin/${cmd#PICKFILE:}" "$f" ;;
+    RESET)
+      ask "reset colors and prompt to default?" y || return 0
+      "$MYTERM_HOME/bin/setstyle" reset; "$MYTERM_HOME/bin/setprompt" reset ;;
+    *) set -- $cmd; first=$1; shift; "$MYTERM_HOME/bin/$first" "$@" ;;
+  esac
+}
+
+case "${1:-}" in
+  "")
+    # no arguments: menu if we can show one, otherwise the plain list
+    if [ -t 0 ] && [ -t 1 ] && has fzf; then menu; else show_help; fi ;;
+  help|-h|--help) show_help ;;
+  keys) keys ;;
+  menu) menu ;;
+  update)
+    [ -d "$MYTERM_HOME/.git" ] || die "this copy wasn't installed with git, so it can't self-update. re-run the installer."
+    say "pulling the latest version..."
+    git -C "$MYTERM_HOME" pull --ff-only || die "update failed. if you edited files inside $MYTERM_HOME, move your changes to ~/.zshrc.local (or the fish/pwsh equivalent) and try again."
+    . "$MYTERM_HOME/core/prompt.sh"; prompt_build
+    rm -f "$MYTERM_STATE/update-available"
+    ok "updated to $(git -C "$MYTERM_HOME" log -1 --format='%h (%cr)'). open a new tab to load it." ;;
+  doctor)  doctor ;;
+  version) git -C "$MYTERM_HOME" log -1 --format='myterm %h, %cd' --date=short 2>/dev/null || echo "myterm (no git info)" ;;
+  uninstall) exec bash "$MYTERM_HOME/uninstall.sh" ;;
+  *) warn "don't know '$1'."; show_help; exit 1 ;;
+esac

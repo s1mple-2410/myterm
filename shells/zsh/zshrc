@@ -1,0 +1,103 @@
+# shells/zsh/zshrc - myterm for zsh
+#
+# your ~/.zshrc just loads this file. please don't edit this one,
+# `myterm update` would overwrite it. put your own stuff in ~/.zshrc.local
+# instead, it's loaded at the very end so it wins over everything here.
+
+export MYTERM_HOME="${MYTERM_HOME:-$HOME/.myterm}"
+export MYTERM_STATE="${XDG_CONFIG_HOME:-$HOME/.config}/myterm"
+export MYTERM_SHELL="zsh $ZSH_VERSION"
+
+# --- paths -----------------------------------------------------------------
+typeset -U path   # no duplicates
+path=("$MYTERM_HOME/bin" "$HOME/.local/bin" "$HOME/bin" "$HOME/.cargo/bin" "$HOME/go/bin" $path)
+export EDITOR="${EDITOR:-$(command -v nvim || command -v micro || command -v nano || echo vi)}"
+export VISUAL="$EDITOR"
+
+# --- colors from `setstyle` (desktop terminals; termux handles its own) ----
+[[ -r "$MYTERM_STATE/colors.osc" && -z "$TMUX" ]] && cat "$MYTERM_STATE/colors.osc"
+
+# --- welcome dashboard -------------------------------------------------------
+[[ -o interactive && -z "$MYTERM_NO_DASH" ]] && "$MYTERM_HOME/bin/dash" --startup
+
+# --- history -----------------------------------------------------------------
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt extended_history hist_expire_dups_first hist_ignore_dups hist_ignore_space
+setopt inc_append_history share_history
+setopt auto_cd interactive_comments no_beep
+setopt nonomatch   # `ls *.foo` with no match passes the text through, like bash
+
+# --- keys ------------------------------------------------------------------
+bindkey -e
+autoload -Uz edit-command-line && zle -N edit-command-line
+bindkey '^X^E' edit-command-line
+bindkey '^Z' undo
+bindkey ' ' magic-space
+autoload -Uz zmv
+
+# ctrl+arrows jump words, ctrl+backspace deletes a word, home/end work everywhere
+bindkey '^[[1;5C' forward-word
+bindkey '^[[1;5D' backward-word
+bindkey '^H' backward-kill-word
+bindkey '^[[H' beginning-of-line
+bindkey '^[[F' end-of-line
+bindkey '^[[3~' delete-char
+
+# esc twice: put "sudo " in front of what you typed
+_myterm_sudo() { [[ $BUFFER != sudo\ * ]] && BUFFER="sudo $BUFFER"; CURSOR=${#BUFFER}; }
+zle -N _myterm_sudo
+bindkey '\e\e' _myterm_sudo
+
+# alt+m opens the myterm menu from anywhere
+_myterm_menu() { zle -I; "$MYTERM_HOME/bin/myterm" menu </dev/tty; zle reset-prompt; }
+zle -N _myterm_menu
+bindkey '^[m' _myterm_menu
+
+# --- plugins (zinit loads them after the prompt shows, so startup stays fast) ---
+ZINIT_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/zinit/zinit.git"
+if [[ ! -f "$ZINIT_HOME/zinit.zsh" ]]; then
+  print -P "%F{blue}::%f first start: downloading plugins (one time only)..."
+  mkdir -p "${ZINIT_HOME:h}" && git clone --depth 1 -q https://github.com/zdharma-continuum/zinit "$ZINIT_HOME"
+fi
+if [[ -f "$ZINIT_HOME/zinit.zsh" ]]; then
+  source "$ZINIT_HOME/zinit.zsh"
+
+  zinit wait lucid for \
+    OMZL::key-bindings.zsh \
+    OMZL::completion.zsh \
+    blockf atpull'zinit creinstall -q .' zsh-users/zsh-completions \
+    atload'_zsh_autosuggest_start' zsh-users/zsh-autosuggestions \
+    atinit'zicompinit; zicdreplay' zdharma-continuum/fast-syntax-highlighting
+else
+  autoload -Uz compinit && compinit
+fi
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'   # grey suggestions, follows your theme
+
+# --- smart tools (only if installed) -------------------------------------------
+# zoxide replaces cd: `cd proj` jumps to the folder you visit most that matches
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh --cmd cd)"
+(( $+commands[atuin] ))  && eval "$(atuin init zsh --disable-up-arrow)"
+if (( $+commands[fzf] )); then
+  source <(fzf --zsh 2>/dev/null) 2>/dev/null   # ctrl+t files, alt+c folders (fzf 0.48+)
+  export FZF_DEFAULT_OPTS="--layout=reverse --border=rounded --info=inline --color=fg:7,hl:4,fg+:15,bg+:8,hl+:4,prompt:4,pointer:4,marker:2,border:8"
+fi
+
+# --- shared shortcuts ----------------------------------------------------------
+source "$MYTERM_HOME/shells/zsh/aliases.zsh"
+
+# --- prompt (starship) -------------------------------------------------------
+if [[ -f "$MYTERM_STATE/starship.user.toml" ]]; then
+  export STARSHIP_CONFIG="$MYTERM_STATE/starship.user.toml"
+else
+  export STARSHIP_CONFIG="$MYTERM_STATE/starship.toml"
+fi
+if (( $+commands[starship] )); then
+  eval "$(starship init zsh)"
+else
+  PROMPT='%F{blue}%~%f %F{green}❯%f '   # simple fallback until starship is installed
+fi
+
+# --- your own stuff ---------------------------------------------------------
+[[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"

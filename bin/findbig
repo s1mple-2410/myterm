@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#? findbig - find big files that eat your storage
+#?
+#? usage:
+#?   findbig            files over 100MB, below this folder
+#?   findbig 500M       files over 500MB
+#?   findbig 1G ~       files over 1GB in your home folder
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+size="${1:-100M}"; dir="${2:-.}"
+say "looking for files over $size in $dir ..."
+if has fd; then fd --type f --size "+$size" --hidden . "$dir" -x du -h {} | sort -rh
+elif has fdfind; then fdfind --type f --size "+$size" --hidden . "$dir" -x du -h {} | sort -rh
+else find "$dir" -type f -size "+$size" -exec du -h {} + 2>/dev/null | sort -rh
+fi

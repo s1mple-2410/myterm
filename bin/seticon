@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#? seticon - change the prompt arrow (the thing right before where you type)
+#?
+#? usage:
+#?   seticon          pick from your saved icons
+#?   seticon λ        use λ (and save it to your list for later)
+#?   seticon -d       back to the default ❯
+#?   seticon -rm      remove an icon from your saved list
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+. "$MYTERM_HOME/core/prompt.sh"
+
+LIST="$MYTERM_STATE/icons.txt"
+[ -f "$LIST" ] || printf '%s\n' '❯' '➜' 'λ' '$' '»' '▶' '꩜' '❀' '⋆' 'ᝰ' >"$LIST"
+
+case "${1:-}" in
+  -d|--default) prompt_set ICON '❯'; prompt_done ;;
+  -rm|--remove)
+    t=$(pick --prompt="remove > " <"$LIST") || exit 0
+    grep -vFx -- "$t" "$LIST" >"$LIST.tmp"; mv "$LIST.tmp" "$LIST"; ok "removed $t" ;;
+  "")
+    c=$(pick --prompt="icon > " --header="current: $(prompt_get ICON)" <"$LIST") || exit 0
+    prompt_set ICON "$(prompt_escape "$c")"; prompt_done ;;
+  *)
+    grep -qFx -- "$1" "$LIST" || echo "$1" >>"$LIST"
+    prompt_set ICON "$(prompt_escape "$1")"; prompt_done ;;
+esac

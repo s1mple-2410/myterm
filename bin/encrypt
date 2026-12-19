@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#? encrypt - lock a file with a password (aes-256). makes file.enc
+#?
+#? usage:
+#?   encrypt secrets.txt
+#?
+#? the original stays. delete it yourself once you've checked decrypt works.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+[ -f "${1:-}" ] || usage 1
+want openssl
+openssl enc -aes-256-cbc -pbkdf2 -salt -in "$1" -out "$1.enc" && ok "made $1.enc"

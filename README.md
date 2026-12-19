@@ -1,125 +1,290 @@
-# My-termux-zsh
+# myterm
 
 <p align="center">
-  <img src="images/preview.jpg" alt="Termux Preview" width="600">
+  <img src="docs/images/preview.jpg" alt="myterm preview" width="600">
 </p>
 
+I got tired of setting up my terminal from zero every time I reset Termux,
+got a new laptop, or jumped on a Windows machine. Fonts, colors, prompt,
+plugins, all my little scripts... every single time.
 
-​I was tired of manually installing Zsh, fonts, themes, and plugins every time I reset Termux. I wanted a professional and easy setup that installs everything in one command without wasting storage on a heavy Termux desktop. This is built for personal use, but if you want a terminal that actually fills the gap between Android hardware and a Linux workstation, this is for you my buddy.
-So I built this.
+So I made one setup that works **everywhere I use a terminal**:
+my Android phone, my tablet, my Linux box, my Mac, and Windows
+(PowerShell *and* the old CMD). Same look, same commands, one install line.
 
-Make sure to download termux and termux api cuz most of my scripts depends on em ( i use GitHub version for both )
+If you're new to terminals: you don't need to remember anything.
+Type `myterm` and pick from a menu.
+If you're a pro: every menu item is a normal command with flags, nothing is hidden.
 
-**It Includes:**
-- **Zsh & Zinit**: High-speed shell environment using Zinit for asynchronous plugin loading
-- **Powerlevel10k & Meslo NF**: prompt theme paired with a full Nerd Font for icon support 
-- **Auto-Suggestions & Syntax Highlighting** (The cheat codes)
-- **Font, Color & Prompt Switchers** (For customization) setlook to change font and setstyle for colours 
-- **Simple Dashboard**: A custom MOTD dashboard with live system stats and a hot-swappable ASCII art system (kawai).
-- **Android core**: Native Android integration (amv) to control system settings, hardware, and activities from the CLI which is originally `am` activity manager but i wanted something better
-- **The Arsenal (ninja):** A CLI manager to bulk-install 30+ tools like apktool, nmap, and yt-dlp. ( haven't added 50+ yet , xaxa )
-- **Atuin & Zoxide**: SQLite-backed infinite command history and smart directory jumping.
-- **Visual Tools**: ftext for string searching with previews and peek for fzf+bat file inspection.
-- **File & App Utilities**: warp for visual storage bridging and snatch for pulling installed APKs
+---
 
+## What you get
 
-## Installation
+- **A clean prompt** that looks the same in zsh, fish, PowerShell and CMD ([Starship](https://starship.rs))
+- **A menu for everything** - type `myterm` or press `alt+m`
+- **360+ color themes** with a preview before you pick (`setstyle`)
+- **A welcome dashboard** with your device info and ASCII art. It fits itself to your screen,
+  so it looks right on a phone held upright and on a big monitor
+- **Smart `cd`** that remembers folders (`cd proj` jumps to `~/code/my-project`)
+- **Suggestions as you type** (grey text, press → to accept) and colored commands
+- **Fuzzy menus** everywhere: type a few letters, arrow keys, enter
+- **40+ handy commands**: file search with preview, extract any archive, quick notes, share a folder on wifi, ip info...
+- **Android extras**: open settings screens, pull APKs, move files between Termux and your phone
+- **A tool installer** (`ninja`) to grab git, python, ffmpeg, lazygit and friends in one go. It also covers
+  LazyVim (neovim as a full IDE) and desktop extras: tiling window managers and a status bar on Windows/macOS,
+  and links to the best Linux desktop setups
+- **Safe install**: your old files get backed up, and uninstall puts them back
 
+---
 
-One line command cuz why not ?
+## Works on
+
+| device | terminal app | shells |
+| :-- | :-- | :-- |
+| Android phone / tablet | Termux | zsh, fish |
+| Linux (Ubuntu, Debian, Fedora, Arch, openSUSE, Alpine) | any | zsh, fish |
+| macOS | Terminal, iTerm2, any | zsh, fish |
+| Windows | Windows Terminal (best), or the classic console | PowerShell 7, Windows PowerShell 5.1, CMD |
+| Windows + WSL | Windows Terminal | zsh, fish (use the Linux install inside WSL) |
+
+---
+
+## Install
+
+### Android (Termux) · Linux · macOS · WSL
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Worthiit/My-termux-zsh/main/Myzsh.sh -o setup.sh && bash setup.sh
+curl -fsSL https://raw.githubusercontent.com/Reinhart-py/myterm/main/install.sh | bash
 ```
 
-### Features & my Shortcuts (Old + New)
+It asks you 3 things: how much to install, which shell, and your name. Just press enter
+for the defaults if you're not sure.
 
-| Command | What it actually does |
-| :--- | :--- |
-| `up` | Force-refreshes the system. Updates and upgrades in one tap. |
-| `setname <NAME>` | Swaps the username shown on your welcome screen. |
-| `setlook` | Font Switcher. Changes terminal fonts instantly. |
-| `setstyle` | Color Switcher. Picks from 100+ terminal color schemes. |
-| `setprompt` | Re-runs the Powerlevel10k setup to change your prompt look. |
-| `setbg <file>` | Set a custom wallpaper (or `setbg --default` to reset). |
-| `ninja` | The Arsenal. Menu to bulk-install 50+ God-tier tools like `apktool`, `nmap`, etc. |
-| `amv` | **Android Core:** Opens the menu for WiFi, Home, Brightness, and Hardware settings. |
-| `amv a` | **Pro Logic:** Add your own custom Android activity path to the menu on the fly. |
-| `kawai` | ASCII Art Selector. Pick your MOTD look from `~/.termux/ascii/` with a live preview. |
-| `ftext <query>` | **Full Search:** Finds text inside any file in your project with a syntax-highlighted preview. |
-| `snatch` | **APK Hijacker:** Scans your phone, grabs a raw APK, and pulls it into your current folder. |
-| `warp in` | Opens a visual picker in `/sdcard/` to pull files into Termux. |
-| `warp out` | Opens a visual picker here to push files directly to your Android Downloads. |
-| `peek` | Quick look. `fzf` + `bat` to see inside files without actually opening them. |
-| `host <port>` | Starts a local web server right here. Default is 8080. |
-| `beam` | The Web Terminal. Lets you access your Termux from a PC browser with custom keys. incomplete |
-| `scrub` | deletes cache, temp files, and installer garbage to save space. |
-| `rep <file>` | Map clipboard content to a new command or variable. |
-| `runclip` | Grabs code from your clipboard and runs it as a Python script instantly. |
-| `copyclip <file>` | Dumps file content straight into your Android clipboard. |
-| `reveal` | Network check. Shows your Local IP and Public IP in one go. |
-| `mkcd <dir>` | Makes a folder and jumps inside immediately. |
-| `extract <file>` | file extraction. Works for `.zip`, `.tar.gz`, `.rar`, `.7z`, etc. |
-| `findbig` | Scans for any file over 100MB that's eating your storage. |
-| `z <dir>` | Smart jump. Remembers where you've been so you don't have to type paths. |
-| `..` / `...` | Fast navigation to go back one or two levels. |
-| `q` / `c` | Fast exit and fast clear. |
-| `off` |  Uninstall this whole set-up at once. |
+> **Android:** get Termux and the **Termux:API** app from F-Droid or GitHub (not the Play Store,
+> that version is old). Some commands use Termux:API for the clipboard, notifications and so on.
 
+### Windows
 
-** For all the available commands head to ...( I'll add a md later , rn I'm lazy )**
+Open **PowerShell** (Windows Terminal is best) and paste:
 
+```powershell
+irm https://raw.githubusercontent.com/Reinhart-py/myterm/main/install.ps1 | iex
+```
 
+This sets up PowerShell 7, Windows PowerShell **and** CMD in one go. It also adds the colors
+and font to Windows Terminal without touching your own settings.
 
-### 🛠 The Arsenal (Tool Manager , completed)
-I built a CLI interface to let you instantly bulk-install 30+ God-Tier Termux tools (like `apktool`, `lazygit`, `tmate`, `nmap`, etc.) without typing `pkg install` over and over.
+### What the installer does for you (the boring stuff)
 
-Type this to open the menu:
+You don't have to do any of this by hand:
+
+- installs the tools with your device's package manager (pkg, apt, dnf, pacman, zypper, apk, brew, winget, scoop)
+- if a tool isn't packaged on your system (like `starship` on older Ubuntu), it uses the official installer instead
+- fixes Debian's odd names (`batcat` → `bat`, `fdfind` → `fd`)
+- downloads a **Nerd Font**, so icons show up as icons and not little boxes
+- Windows: lets PowerShell run your profile (it asks first), updates PSReadLine so you get suggestions,
+  sets up **Clink** so CMD gets the same prompt and aliases, and adds the font and colors to Windows Terminal
+- Termux: sets up the extra keyboard row, colors and font
+- backs up every file it replaces, and writes a log so you can see what happened
+- if one tool fails to install, it keeps going and tells you at the end
+
+### Installer options (for pros)
+
 ```bash
-ninja
+bash install.sh --yes --preset full --shell both --name Alex
+bash install.sh --dry-run          # show what it would do, change nothing
 ```
-It installs what you pick and show you a cheat sheet on how to use them immediately.( still incomplete )
 
-### The ASCII System (Kawai)
-I moved away from hardcoded art of motd to a different path, Now you can hot-swap your MOTD visuals.
- * Art Location: ~/.termux/ascii/
- * Adding Art: Drop any .txt file into that folder or run `kawai -a <name>` and deop the art then press ctrl + D ( capital D )
- * Execution: Type `kawai` and use arrow keys to preview. Hit Enter to swap the ARCII In MOTD.
+| option | what it does |
+| :-- | :-- |
+| `--preset minimal` | just the prompt, smart cd and menus. small and fast |
+| `--preset recommended` | the default. adds nicer `ls`/`cat`, file search, fonts |
+| `--preset full` | adds atuin (history), tmux, btop, lazygit, gh, web terminal |
+| `--shell zsh\|fish\|both` | which shell to set up |
+| `--yes` | no questions, use the defaults |
+| `--dry-run` | show everything it would do, change nothing |
+| `--no-chsh` | don't change your default shell |
 
-# beam  ( Incomplete cuz of ahh , nvm )
-*Type beam to start a local web server. It provides a URL that you can open on any device on the same network to get a full-screen, premium web terminal with custom keys and zoom support.*
+On Windows it's the same idea: `-Preset full -Yes -DryRun -NoCmd -Name Alex`.
 
- # Warp
- * `warp in`: Open a visual file manager in /sdcard/ to pull files into your current folder.
- * `warp out`: Open a visual file manager here to push files directly to your Android Downloads.
+---
 
-# Peek
-*Instead of opening a file to check a token or a line of code, run peek. It opens an fzf search with a side-window preview that highlights code syntax using bat. you can do the same thing with cat too*
- 
+## Your first 5 minutes
 
-###  Automated System Tricks
-I automated the annoying manual stuff in `.zshrc`.
-- **Auto-LS:** Just `cd` into a directory, and it will automatically list all files visually using `eza`.
-- **`mkcd <folder>`:** Creates a folder and instantly jumps into it.
-- **`extract <file>`:** won't needa remember flags anymore , drop any `.tar.gz`, `.zip`, `.rar`, or `.bz2` into it, and it will figure out the right command to extract it automatically ( hope so )
-- **Auto-LS:** Just cd into a directory, and it lists files visually using eza.
-- **`atuin`:** Search through thousands of past commands instantly without clicking Up a hundred times.
-- ** `scrub`:** scrub keeps your storage lean by removing setup trash and cache
+1. Open a new terminal. You'll see the dashboard.
+2. Type `myterm` (or press `alt+m`). That's the menu. Everything is in there.
+3. Try `setstyle` and scroll through the themes. Enter picks one.
+4. Try `kawai` to change the ASCII art, and `setname` to change the name.
+5. `cd` into a few folders. Later, type `cd` plus part of a name and it jumps there.
 
-  
-### Summary of Changes ( i mean i just updated again cuz old one sucks )
+Don't like the dashboard on every new tab? `dash off`.
 
-1.  `motd.sh` now uses `dpkg` instead of `pkg`. It will load instantly.
-2.  **Async:** `.zshrc` now uses `wait"0"` for heavy plugins, so the prompt appears faster
-3.  **Style:** Added `setlook` command. Type it to change fonts anytime, now don't tell me that you could do it with Termux setting too ik that buddy
-4. **Private:** Made all my other repos private cuz yeah it was necessary
-5. **Mess:**  i made a mess while trying to make it better 
+---
+
+## Commands
+
+Every command has `--help`. Here are the main ones. The full list with examples is in
+**[docs/COMMANDS.md](docs/COMMANDS.md)**.
+
+| command | what it does |
+| :-- | :-- |
+| `myterm` | the menu. also `myterm help`, `myterm update`, `myterm doctor`, `myterm keys` |
+| `setstyle` | color themes (360+) with a preview |
+| `setlook` | change the font |
+| `setprompt` | change the prompt look (or `seticon`, `setframe`, `setpill` directly) |
+| `kawai` | pick the dashboard ASCII art. `kawai -a name` adds your own |
+| `dash` | show the dashboard. `dash off` / `dash on` |
+| `peek` | browse files with a preview |
+| `ftext <text>` | search text inside files, with a preview, and open the match |
+| `findbig` | find files over 100MB (or `findbig 1G`) |
+| `extract <file>` | unpack zip, tar.gz, 7z, rar... |
+| `backup <file>` | quick copy with the date in the name |
+| `note` | quick notes. `note buy milk`, then `note` to read them |
+| `copyclip <file>` | copy a file's text into the clipboard |
+| `host` | share this folder on your wifi (or run the project in it) |
+| `beam` | open this terminal in a browser on another device |
+| `reveal` | your local and public IP |
+| `ninja` | pick tools from a list and install them |
+| `up` | update all system packages |
+| `scrub` | clear caches |
+| `amv` | open Android settings screens *(Android)* |
+| `snatch` | copy an installed app's APK *(Android)* |
+| `warp in` / `warp out` | move files between Termux and phone storage *(Android)* |
+
+### Shortcuts
+
+| type | to |
+| :-- | :-- |
+| `mkcd foo` | make a folder and go in |
+| `..` `...` `....` | go up 1, 2, 3 folders |
+| `ls` `la` `lt` | list, long list, tree (with icons) |
+| `g` `ga` `gc` `gp` `gl` `gs` `gd` | git, add all, commit -m, push, pull, status, diff |
+| `gundo` | undo the last commit but keep your changes |
+| `x` / `bk` | extract / backup |
+| `cheat tar` | quick examples for any command |
+| `please` | run your last command again with sudo |
+| `t` | tmux: join the "main" session or start it |
+| `q` / `c` | exit / clear |
+| `off` | uninstall |
+
+### Keys
+
+| keys | does |
+| :-- | :-- |
+| `alt+m` | open the myterm menu |
+| `ctrl+r` | search everything you typed before |
+| `ctrl+t` | pick a file, paste its path *(zsh/fish)* |
+| `alt+c` | pick a folder, go there *(zsh/fish)* |
+| `→` | accept the grey suggestion |
+| `tab` | complete, with a menu |
+| `esc esc` | put `sudo` in front of the line *(zsh/fish)* |
+| `ctrl+←/→` | jump one word |
+
+In every menu: **type** to search, **↑↓** to move, **tab** to mark several, **enter** to pick, **esc** to cancel.
+
+---
+
+## Make it yours
+
+Your own stuff goes in a separate file, so updates never overwrite it:
+
+| shell | your file |
+| :-- | :-- |
+| zsh | `~/.zshrc.local` |
+| fish | `~/.config/fish/config.fish` |
+| PowerShell | your `$PROFILE`, below the myterm block |
+
+Everything else you choose (name, theme, art, prompt style, notes) lives in `~/.config/myterm/`.
+Some other things you can do:
+
+- **Your own theme:** copy any file from `themes/` into `~/.config/myterm/themes/`, change the colors, then `setstyle <name>`
+- **Your own art:** `kawai -a mycat`, paste, then press ctrl+d
+- **Full prompt control:** put your own Starship config at `~/.config/myterm/starship.user.toml`
+- **Turn things off:** `dash off`, `export MYTERM_NO_AUTOLS=1` (stops the auto file list after `cd`), `NO_COLOR=1`
+
+## Update and uninstall
+
+```bash
+myterm update      # get the latest version
+myterm doctor      # see what's installed and what's missing
+myterm uninstall   # remove everything, put your old files back (or just type: off)
+```
+
+---
+
+## How the repo is laid out
+
+```
+install.sh / install.ps1       the installers (unix / windows)
+uninstall.sh / uninstall.ps1   put everything back
+bin/                           every command (bash). one file each, with --help at the top
+core/lib.sh                    shared helpers: colors, screen size, menus, installing, clipboard
+core/prompt.sh                 builds the prompt from your choices
+shells/zsh/                    zsh config + aliases
+shells/fish/                   fish config + aliases
+shells/pwsh/                   powershell: every command, the menu and the dashboard
+shells/cmd/                    cmd: clink script, aliases, small shims that call powershell
+config/                        starship template, fastfetch, nano, termux keys
+themes/                        360+ color themes (simple key=value files)
+assets/ascii/                  dashboard art
+vendor/termux-nf               termux font switcher (credit below)
+docs/                          command guide, images
+```
+
+How it fits together: your `.zshrc` (or fish/PowerShell profile) is just one line that loads
+the file in `shells/`. Commands live in `bin/`, which gets added to your PATH. Colors only use
+the 16 basic terminal colors, so `setstyle` recolors *everything*: prompt, menus, dashboard.
+
+---
+
+## Help, something's off
+
+| problem | fix |
+| :-- | :-- |
+| icons show as boxes or `?` | your terminal isn't using a Nerd Font. run `setlook`, then pick the font in your terminal's settings |
+| colors didn't change (desktop) | some terminals ignore color codes inside tmux. try outside tmux, or set the theme in the terminal app |
+| Windows: "running scripts is disabled" | run `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser`, then open a new tab |
+| clipboard commands fail on Android | install the Termux:API **app** and `pkg install termux-api` |
+| a tool is missing | `myterm doctor` shows what's missing and how to install it |
+| something weird after an update | `myterm update` again, then open a new tab. still weird? check the log in `~/.config/myterm/logs/` |
+
+## Coming from the old version?
+
+The installer notices the old setup and moves its files into the backup for you. What changed:
+
+- Powerlevel10k → **Starship**. p10k only works in zsh; Starship works in every shell here
+- `motd.sh` → `dash` (resizes to your screen now)
+- `setstyle` now works on desktop and Windows too, not just Termux
+- `ninja` uses a search-as-you-type list instead of a fixed-size box, so it fits on phones
+- `beam` makes a random password each time and is view-only unless you add `--write`
+- fixed: `ftext` (was replaced by a weaker version), `freplace` (broken in zsh), the startup warning,
+  the dashboard breaking on narrow screens, the hardcoded name, and the Linux install
+
+---
 
 ## Credits
-These scripts are mine which are simple code/commands, there is no need to even take credit BUT
-The font (`setlook`) , color (`setstyle`) and termux-change-repo (`setrepo`) management scripts are modified versions of tools (termux-nf , termux-colors & termux-fastest-repo) originally created by **Md arif** ( ig yes ) 
 
-- Original Project: [termux-desktop](https://github.com/sabamdarif/termux-desktop)
-- Author: [sabamdarif](https://github.com/sabamdarif)
+This project is **GPL-3.0** (see [LICENSE](LICENSE)). In short: use it, change it, share it, just keep it open
+source and keep the credits. Some parts come from other people, so credit where it's due:
+
+- **Font switcher** (`vendor/termux-nf`) is a modified version of a tool from
+  [termux-desktop](https://github.com/sabamdarif/termux-desktop) by **sabamdarif** (GPL-3.0)
+- **Color themes** in `themes/` came from sabamdarif's termux-color, which is based on [Gogh](https://github.com/Gogh-Co/Gogh)
+- **Prompt:** [Starship](https://starship.rs) · **plugins:** [zinit](https://github.com/zdharma-continuum/zinit),
+  [zsh-autosuggestions](https://github.com/zsh-users/zsh-autosuggestions),
+  [fast-syntax-highlighting](https://github.com/zdharma-continuum/fast-syntax-highlighting) ·
+  **tools:** [fzf](https://github.com/junegunn/fzf), [zoxide](https://github.com/ajeetdsouza/zoxide),
+  [eza](https://github.com/eza-community/eza), [bat](https://github.com/sharkdp/bat), [Clink](https://github.com/chrisant996/clink)
+- **Ideas** (no code copied) from desktop setups I like: the one-menu-for-everything idea from
+  [Omarchy](https://github.com/basecamp/omarchy), the guided multi-distro installer from
+  [JaKooLit](https://github.com/JaKooLit/Hyprland-Dots) and [ML4W](https://github.com/mylinuxforwork/dotfiles),
+  and the install flags and logs from [HyDE](https://github.com/HyDE-Project/HyDE)
+- **Also from Chris Titus:** the weekly update hint came from his
+  [powershell-profile](https://github.com/ChrisTitusTech/powershell-profile), and `ninja` can launch his
+  [linutil](https://github.com/ChrisTitusTech/linutil) / [winutil](https://github.com/ChrisTitusTech/winutil) toolboxes
+- **In `ninja`, as optional installs:** [LazyVim](https://github.com/LazyVim/LazyVim), [GlazeWM](https://github.com/glzr-io/glazewm),
+  [komorebi](https://github.com/LGUG2Z/komorebi), [YASB](https://github.com/amnweb/yasb), [AeroSpace](https://github.com/nikitabobko/AeroSpace).
+  Full desktop setups (Omarchy, HyDE, ML4W, end-4, JaKooLit, Caelestia, Noctalia, gh0stzk) are listed with links,
+  because they replace your whole desktop and you should read their own guide first
 
 Respect to the open-source community.

@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+#? dash - the welcome dashboard (ascii art + system info + a random tip)
+#?
+#? usage:
+#?   dash          show it now
+#?   dash off      stop showing it when a new terminal opens
+#?   dash on       show it again on every new terminal
+#?
+#? it fits itself to your screen: art next to info on wide screens,
+#? art above info on phones, and just the info when even that's too tight.
+#? change the art with `kawai`, change the name with `setname`.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+
+case "${1:-}" in
+  off) touch "$MYTERM_STATE/no-dash"; ok "dashboard won't show on startup anymore. 'dash on' brings it back."; exit 0 ;;
+  on)  rm -f "$MYTERM_STATE/no-dash"; ok "dashboard will show on every new terminal."; exit 0 ;;
+  --startup)
+    [ -f "$MYTERM_STATE/no-dash" ] && exit 0
+    is_termux && clear ;;
+esac
+
+# --------------------------------------------------------------------------
+# collect info. anything we can't find just gets skipped, no "N/A" noise.
+# --------------------------------------------------------------------------
+os=$(uname -s)
+user=$(cat "$MYTERM_STATE/name" 2>/dev/null)
+[ -z "$user" ] && user="${USER:-${USERNAME:-$(whoami 2>/dev/null)}}"
+
+if is_android && has getprop; then
+  device=$(getprop ro.product.model 2>/dev/null)
+  system="Android $(getprop ro.build.version.release 2>/dev/null)"
+elif [ "$os" = Darwin ]; then
+  device=$(sysctl -n hw.model 2>/dev/null)
+  system="macOS $(sw_vers -productVersion 2>/dev/null)"
+else
+  device=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null)
+  [ -r /etc/os-release ] && system=$(. /etc/os-release && echo "${PRETTY_NAME:-$NAME}")
+  is_wsl && system="$system (WSL)"
+  is_msys && system="Windows ($os)"
+fi
+[ -z "$device" ] && device=$(hostname 2>/dev/null)
+
+kernel=$(uname -r | cut -d- -f1)
+
+if [ -r /proc/uptime ]; then
+  uptime=$(awk '{d=int($1/86400); h=int($1%86400/3600); m=int($1%3600/60); if (d) printf "%dd ", d; printf "%dh %dm", h, m}' /proc/uptime)
+elif [ "$os" = Darwin ]; then
+  boot=$(sysctl -n kern.boottime | awk -F'[ ,]' '{print $4}')
+  s=$(( $(date +%s) - boot )); uptime="$((s/86400))d $((s%86400/3600))h $((s%3600/60))m"
+fi
+
+for b in /sys/class/power_supply/battery/capacity /sys/class/power_supply/BAT*/capacity; do
+  [ -r "$b" ] && battery="$(cat "$b" 2>/dev/null)%" && break
+done
+[ -z "$battery" ] && [ "$os" = Darwin ] && battery=$(pmset -g batt 2>/dev/null | grep -o '[0-9]*%' | head -1)
+
+if [ -r /proc/meminfo ]; then
+  ram=$(awk '/MemTotal/{t=$2} /MemFree/{f=$2} /MemAvailable/{a=$2} END{if (!a) a=f; if (t) printf "%.1fG / %.1fG", (t-a)/1048576, t/1048576}' /proc/meminfo)
+elif [ "$os" = Darwin ]; then
+  ram="$(( $(sysctl -n hw.memsize) / 1073741824 ))G"
+fi
+
+storage=$(df -h "$HOME" 2>/dev/null | awk 'NR==2 {print $3 " / " $2}')
+
+if is_termux; then
+  pkgs=$(ls "$PREFIX"/var/lib/dpkg/info/*.list 2>/dev/null | wc -l | tr -d ' ')
+elif [ -d /var/lib/dpkg/info ]; then
+  pkgs=$(ls /var/lib/dpkg/info/*.list 2>/dev/null | wc -l | tr -d ' ')
+elif [ -d /var/lib/pacman/local ]; then
+  pkgs=$(ls /var/lib/pacman/local | wc -l | tr -d ' ')
+fi
+[ "$pkgs" = 0 ] && pkgs=""
+
+shell_name="${MYTERM_SHELL:-$(basename "${SHELL:-sh}")}"
+
+# label|value pairs. empty values are dropped.
+info=()
+add() { [ -n "$2" ] && info+=("$1|$2"); }
+add user    "$user"
+add device  "$device"
+add system  "$system"
+add kernel  "$kernel"
+add uptime  "$uptime"
+add battery "$battery"
+add ram     "$ram"
+add storage "$storage"
+add pkgs    "$pkgs"
+add shell   "$shell_name"
+
+# --------------------------------------------------------------------------
+# pick the layout that fits
+# --------------------------------------------------------------------------
+W=$(cols)
+art="$MYTERM_STATE/art.txt"
+[ -f "$art" ] || art="$MYTERM_HOME/assets/ascii/default.txt"
+A=0; [ -f "$art" ] && A=$(text_width "$art")
+LABEL=10                         # "storage   " - label column
+I=$((LABEL + 22))                # roughly how wide the info column wants to be
+
+if [ "$A" -gt 0 ] && [ "$W" -ge $((2 + A + 3 + I)) ]; then layout=side
+elif [ "$A" -gt 0 ] && [ "$W" -ge $((A + 2)) ]; then layout=stack
+else layout=info
+fi
+
+# how much room a value gets before we cut it with "…"
+if [ "$layout" = side ]; then room=$((W - 2 - A - 3 - LABEL - 1)); else room=$((W - 2 - LABEL - 1)); fi
+[ "$room" -lt 8 ] && room=8
+
+info_line() {
+  local label="${1%%|*}" value="${1#*|}"
+  [ "${#value}" -gt "$room" ] && value="${value:0:$((room - 1))}…"
+  printf '%s%-*s%s%s' "$c_dim" "$LABEL" "$label" "$c_0" "$value"
+}
+
+printf '\n'
+case "$layout" in
+  side)
+    # print each art line, then jump the cursor to a fixed column for the info.
+    # jumping (instead of padding with spaces) keeps emoji/wide-char art lined up.
+    col=$((2 + A + 4))
+    art_lines=(); while IFS= read -r l || [ -n "$l" ]; do art_lines+=("${l%$'\r'}"); done <"$art"
+    n=${#art_lines[@]}; [ ${#info[@]} -gt "$n" ] && n=${#info[@]}
+    i=0
+    while [ $i -lt "$n" ]; do
+      printf '  %s%s%s' "$c_acc" "${art_lines[$i]}" "$c_0"
+      [ -n "${info[$i]}" ] && printf '\r\e[%dG%s' "$col" "$(info_line "${info[$i]}")"
+      printf '\n'
+      i=$((i + 1))
+    done ;;
+  stack)
+    while IFS= read -r l || [ -n "$l" ]; do printf '  %s%s%s\n' "$c_acc" "${l%$'\r'}" "$c_0"; done <"$art"
+    printf '\n'
+    for x in "${info[@]}"; do printf '  %s\n' "$(info_line "$x")"; done ;;
+  info)
+    for x in "${info[@]}"; do printf '  %s\n' "$(info_line "$x")"; done ;;
+esac
+
+# --------------------------------------------------------------------------
+# a quote and a tip, wrapped to the screen
+# --------------------------------------------------------------------------
+quotes=(
+  "Talk is cheap. Show me the code."
+  "Code never lies, comments sometimes do."
+  "Simplicity is the soul of efficiency."
+  "It works on my machine."
+  "There is no place like 127.0.0.1"
+  "Deleted code is debugged code."
+  "First, solve the problem. Then, write the code."
+  "To understand recursion, you must first understand recursion."
+  "The best error message is the one that never shows up."
+  "Make it work, make it right, make it fast."
+)
+tips=(
+  "ctrl+r searches everything you've typed before."
+  "'cd' remembers folders. type 'cd proj' to jump to ~/code/project."
+  "alt+. pastes the last word of your previous command."
+  "'ftext word' finds text inside files, with a preview."
+  "'findbig' shows files bigger than 100MB."
+  "'ninja' opens the tool installer."
+  "'kawai' swaps this ascii art."
+  "'setstyle' changes all the colors."
+  "'seticon', 'setframe' and 'setpill' change the prompt look."
+  "'extract file.zip' unpacks any archive."
+  "'copyclip file.txt' copies a file into your clipboard."
+  "'myterm help' lists every command."
+  "'dash off' hides this screen on startup."
+)
+q=${quotes[$((RANDOM % ${#quotes[@]}))]}
+t=${tips[$((RANDOM % ${#tips[@]}))]}
+wrap=$((W - 6)); [ "$wrap" -lt 20 ] && wrap=20
+
+printf '\n'
+printf '%s\n' "$q" | fold -s -w "$wrap" | sed "s/^/  ${c_dim}>${c_0} ${c_b}/;s/\$/${c_0}/"
+printf '%s\n' "tip: $t" | fold -s -w "$wrap" | sed "s/^/  ${c_dim}>${c_0} /"
+
+# --------------------------------------------------------------------------
+# update hint. about once a week we quietly check github in the background
+# (never slows down startup), and the next dashboard tells you if there's news.
+# turn it off with: touch ~/.config/myterm/no-update-check
+# --------------------------------------------------------------------------
+if [ -d "$MYTERM_HOME/.git" ] && [ ! -f "$MYTERM_STATE/no-update-check" ]; then
+  if [ -f "$MYTERM_STATE/update-available" ]; then
+    printf '  %s>%s %supdate available:%s run %smyterm update%s\n' "$c_dim" "$c_0" "$c_warn" "$c_0" "$c_b" "$c_0"
+  fi
+  stamp="$MYTERM_STATE/last-update-check"
+  if [ ! -f "$stamp" ] || [ -n "$(find "$stamp" -mtime +6 2>/dev/null)" ]; then
+    touch "$stamp"
+    ( git -C "$MYTERM_HOME" fetch -q 2>/dev/null \
+        && [ -n "$(git -C "$MYTERM_HOME" rev-list HEAD..@{u} 2>/dev/null | head -1)" ] \
+        && touch "$MYTERM_STATE/update-available" ) >/dev/null 2>&1 &
+    disown 2>/dev/null
+  fi
+fi
+printf '\n'

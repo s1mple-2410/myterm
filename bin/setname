@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#? setname - change the name shown on the dashboard
+#?
+#? usage:
+#?   setname Alex
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+
+[ -n "${1:-}" ] || usage 1
+printf '%s\n' "$*" >"$MYTERM_STATE/name"
+ok "hi $*. the dashboard will use this name now."

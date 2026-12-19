@@ -1,0 +1,72 @@
+# config/starship.toml.in - the prompt template (starship.rs)
+#
+# heads up: don't edit ~/.config/myterm/starship.toml directly, it gets
+# rebuilt from this file every time you run seticon / setframe / setpill.
+# the {{THINGS}} below are filled in from ~/.config/myterm/prompt.conf
+#
+# colors are plain terminal color names (blue, bright-black...) on purpose,
+# so `setstyle` recolors the prompt too.
+#
+# want your own tweaks? put a full starship config at
+# ~/.config/myterm/starship.user.toml and it will be used instead.
+
+"$schema" = 'https://starship.rs/config-schema.json'
+add_newline = true
+command_timeout = 800
+
+format = """
+[{{FRAME_TOP}}](bright-black)\
+[{{PILL_L}}](blue)\
+$directory\
+[{{PILL_R}}](blue)\
+$git_branch\
+$git_status\
+$fill\
+$cmd_duration\
+$jobs\
+$time\
+$line_break\
+[{{FRAME_BOT}}](bright-black)\
+$character"""
+
+[directory]
+style = "bg:blue fg:black"
+format = "[ $path ]($style)[$read_only]($read_only_style)"
+truncation_length = 3
+truncate_to_repo = true
+truncation_symbol = "…/"
+read_only = " ro"
+read_only_style = "bg:blue fg:black"
+home_symbol = "~"
+
+[git_branch]
+symbol = "\ue0a0 "
+style = "bright-black"
+format = " [$symbol$branch]($style)"
+
+[git_status]
+style = "yellow"
+format = "[ $all_status$ahead_behind]($style)"
+
+[fill]
+symbol = " "
+
+[cmd_duration]
+min_time = 2000
+style = "yellow"
+format = "[$duration ]($style)"
+
+[jobs]
+style = "bright-black"
+format = "[$symbol$number ]($style)"
+
+[time]
+disabled = false
+style = "bright-black"
+format = "[$time]($style)"
+time_format = "%H:%M"
+
+[character]
+success_symbol = "[{{ICON}}](green)"
+error_symbol = "[{{ICON}}](red)"
+vimcmd_symbol = "[\u276e](green)"

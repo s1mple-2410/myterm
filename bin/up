@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#? up - update all your system packages in one go
+#?
+#? usage:
+#?   up        updates everything (asks for your password on linux)
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+s=""; [ "$(id -u)" != 0 ] && has sudo && s=sudo
+case "$(pkg_manager)" in
+  pkg)    pkg update -y && pkg upgrade -y ;;
+  brew)   brew update && brew upgrade ;;
+  apt)    $s apt update && $s apt full-upgrade -y ;;
+  dnf)    $s dnf upgrade -y ;;
+  pacman) $s pacman -Syu --noconfirm ;;
+  zypper) $s zypper refresh && $s zypper update -y ;;
+  apk)    $s apk upgrade -U ;;
+  *) die "couldn't find a package manager." ;;
+esac && ok "system is up to date."

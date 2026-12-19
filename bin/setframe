@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#? setframe - change the lines that wrap around the 2-line prompt
+#?
+#? usage:
+#?   setframe       pick a style: rounded, square, heavy, dots, none, custom
+#?   setframe -d    back to the default (rounded)
+#?
+#?   ╭─ ~/code  main
+#?   ╰─❯
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+. "$MYTERM_HOME/core/prompt.sh"
+
+frame() { prompt_set FRAME_TOP "$1"; prompt_set FRAME_BOT "$2"; prompt_done; }
+
+[ "${1:-}" = -d ] || [ "${1:-}" = --default ] && { frame '╭─' '╰─'; exit 0; }
+
+c=$(printf '%s\n' 'rounded   ╭─ ╰─' 'square    ┌─ └─' 'heavy     ┏━ ┗━' 'double    ╔═ ╚═' 'dots      ┊  ╰─' 'none' 'custom' \
+  | pick --prompt="frame > ") || exit 0
+case "$c" in
+  rounded*) frame '╭─' '╰─' ;;
+  square*)  frame '┌─' '└─' ;;
+  heavy*)   frame '┏━' '┗━' ;;
+  double*)  frame '╔═' '╚═' ;;
+  dots*)    frame '┊ ' '╰─' ;;
+  none)     frame '' '' ;;
+  custom)
+    printf 'top line (like ╭─): ';    read -r top
+    printf 'bottom line (like ╰─): '; read -r bot
+    frame "$(prompt_escape "${top:-╭─}")" "$(prompt_escape "${bot:-╰─}")" ;;
+esac

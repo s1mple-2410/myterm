@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#? setpill - change the shape of the ends of the colored folder block
+#?
+#? usage:
+#?   setpill       pick: rounded, sharp, slanted, flames, pixels, square
+#?   setpill -d    back to rounded
+#?
+#? needs a nerd font to look right (setlook installs one).
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+. "$MYTERM_HOME/core/prompt.sh"
+
+# the codes are nerd font "powerline" symbols. starship understands \uXXXX.
+pill() { prompt_set PILL_L "$1"; prompt_set PILL_R "$2"; prompt_done; }
+
+[ "${1:-}" = -d ] || [ "${1:-}" = --default ] && { pill '\ue0b6' '\ue0b4'; exit 0; }
+
+c=$(printf '%s\n' rounded sharp slanted flames pixels square custom | pick --prompt="pill shape > ") || exit 0
+case "$c" in
+  rounded) pill '\ue0b6' '\ue0b4' ;;
+  sharp)   pill '\ue0b2' '\ue0b0' ;;
+  slanted) pill '\ue0ba' '\ue0bc' ;;
+  flames)  pill '\ue0c2' '\ue0c0' ;;
+  pixels)  pill '\ue0c6' '\ue0c4' ;;
+  square)  pill '' '' ;;
+  custom)
+    printf 'left end: ';  read -r l
+    printf 'right end: '; read -r r
+    pill "$(prompt_escape "$l")" "$(prompt_escape "$r")" ;;
+esac

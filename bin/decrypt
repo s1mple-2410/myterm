@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+#? decrypt - unlock a file made by 'encrypt'
+#?
+#? usage:
+#?   decrypt secrets.txt.enc     -> secrets.txt
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+[ -f "${1:-}" ] || usage 1
+want openssl
+out="${1%.enc}"; [ "$out" = "$1" ] && out="$1.dec"
+[ -e "$out" ] && ! ask "'$out' already exists. overwrite it?" && exit 0
+openssl enc -d -aes-256-cbc -pbkdf2 -in "$1" -out "$out" && ok "made $out" \
+  || { rm -f "$out"; die "wrong password, or the file was made with the old version (try adding: -md md5 without -pbkdf2)."; }

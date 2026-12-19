@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#? snatch - copy an installed app's apk into this folder (android only)
+#?
+#? usage:
+#?   snatch        pick an app from the list
+#?
+#? apps that are split into several apks (common for big apps) get all
+#? their parts copied into a folder.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+android_only snatch
+pkg=$(pm list packages 2>/dev/null | sed 's/^package://' | sort | pick --prompt="app > ") || exit 0
+[ -n "$pkg" ] || exit 0
+paths=$(pm path "$pkg" 2>/dev/null | sed 's/^package://')
+[ -n "$paths" ] || die "android wouldn't tell us where $pkg lives."
+n=$(printf '%s\n' "$paths" | wc -l | tr -d ' ')
+if [ "$n" -eq 1 ]; then
+  cp "$paths" "./$pkg.apk" && ok "saved $pkg.apk"
+else
+  mkdir -p "$pkg"; printf '%s\n' "$paths" | while read -r p; do cp "$p" "$pkg/"; done
+  ok "split app: saved $n parts into ./$pkg/"
+fi

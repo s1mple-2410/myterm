@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#? checksum - md5, sha1 and sha256 of a file (to check downloads)
+#?
+#? usage:
+#?   checksum file.iso
+#?   checksum file.iso <expected-hash>   tells you if it matches
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+f="${1:-}"; [ -f "$f" ] || usage 1
+sum() { if has "$1sum"; then "$1sum" "$f" | cut -d' ' -f1; else shasum -a "${2}" "$f" | cut -d' ' -f1; fi; }
+md5=$(md5sum "$f" 2>/dev/null | cut -d' ' -f1 || md5 -q "$f"); [ -z "$md5" ] && md5=$(md5 -q "$f" 2>/dev/null)
+s1=$(sum sha1 1); s256=$(sum sha256 256)
+printf '  md5     %s\n  sha1    %s\n  sha256  %s\n' "$md5" "$s1" "$s256"
+if [ -n "${2:-}" ]; then
+  exp=$(printf '%s' "$2" | tr 'A-F' 'a-f')
+  case "$exp" in "$md5"|"$s1"|"$s256") ok "matches." ;; *) die "does NOT match." ;; esac
+fi

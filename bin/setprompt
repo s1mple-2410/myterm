@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#? setprompt - one menu for all the prompt looks (icon, frame, pill shape)
+#?
+#? usage:
+#?   setprompt        open the menu
+#?   setprompt reset  put everything back to default
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+. "$MYTERM_HOME/core/prompt.sh"
+
+if [ "${1:-}" = reset ]; then prompt_defaults >"$PROMPT_CONF"; prompt_done; exit 0; fi
+
+c=$(printf '%s\n' 'icon    the arrow before your cursor' 'frame   the lines around the prompt' 'pill    the ends of the folder block' 'reset   back to default' \
+  | pick --prompt="change > ") || exit 0
+case "$c" in
+  icon*)  exec "$MYTERM_HOME/bin/seticon" ;;
+  frame*) exec "$MYTERM_HOME/bin/setframe" ;;
+  pill*)  exec "$MYTERM_HOME/bin/setpill" ;;
+  reset*) prompt_defaults >"$PROMPT_CONF"; prompt_done ;;
+esac

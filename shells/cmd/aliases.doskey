@@ -1,0 +1,25 @@
+;= shells/cmd/aliases.doskey - short names for cmd.exe (loaded by myterm.lua)
+;= $* means "whatever you typed after the alias"
+q=exit
+c=cls
+h=cd /d %USERPROFILE%
+..=cd ..
+...=cd ..\..
+....=cd ..\..\..
+mkcd=mkdir $1 $T cd $1
+ls=eza --icons=auto --group-directories-first $*
+la=eza --icons=auto -la --group-directories-first --git $*
+l=eza --icons=auto -la --group-directories-first --git $*
+lt=eza --icons=auto --tree --level=2 $*
+cat=bat -pp $*
+g=git $*
+ga=git add .
+gc=git commit -m $*
+gp=git push $*
+gl=git pull $*
+gs=git status $*
+gd=git diff $*
+py=python $*
+v=nvim $*
+which=where $*
+off=myterm uninstall

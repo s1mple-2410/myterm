@@ -1,0 +1,8 @@
+# keep unix line endings everywhere, even when cloned on windows.
+# shell scripts break with CRLF, and powershell is fine with LF.
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.ttf binary
+*.cmd text eol=crlf
+*.bat text eol=crlf

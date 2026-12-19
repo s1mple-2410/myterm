@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+#? ninja - pick tools from a list and install them all at once
+#?
+#? usage:
+#?   ninja            open the list (tab = mark, enter = install)
+#?   ninja list       just print the list
+#?
+#? after installing, it shows a one-line "how to use" for each tool.
+#? works with pkg (termux), apt, dnf, pacman, zypper, apk and brew.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+
+# name|group|what it is|how to use|how to install
+#   how to install: empty = same name as the package
+#                   pip:<name> = python tool
+#                   termux = only on termux
+#                   note:<text> = can't auto-install, just tell the user
+#                   fn:<name> = runs the install_<name> function below
+#                   link:<url> = a whole-desktop setup. we only show where to get it
+TOOLS='
+git|dev|version control|git clone <url>|
+gh|dev|github from the terminal|gh repo clone owner/repo|
+lazygit|dev|git, but with a friendly screen|lazygit|
+git-delta|dev|nicer git diffs|git diff (after: git config --global core.pager delta)|
+neovim|dev|powerful editor|nvim file.txt|
+lazyvim|dev|turns neovim into a full IDE (LazyVim)|nvim (first start installs plugins)|fn:lazyvim
+micro|dev|easy editor (ctrl+s saves, ctrl+q quits)|micro file.txt|
+tmux|dev|split your terminal, keep sessions running|tmux|
+python|dev|python 3|python3 script.py|
+nodejs|dev|javascript runtime + npm|node app.js|
+golang|dev|go language|go run main.go|
+rust|dev|rust language + cargo|cargo new hello|
+clang|dev|c/c++ compiler|clang hello.c -o hello|
+make|dev|build tool|make|
+php|dev|php|php -S localhost:8080|
+ruby|dev|ruby|ruby script.rb|
+jq|data|read and filter json|jq .name data.json|
+yq|data|like jq, for yaml|yq .key file.yaml|
+httpie|net|test web apis easily|http GET example.com|
+aria2|net|fast downloads, resumes|aria2c <url>|
+rclone|net|sync with google drive, s3 and more|rclone config|
+tmate|net|share your terminal with a friend|tmate|
+yt-dlp|media|download videos|yt-dlp <url>|pip:yt-dlp
+ffmpeg|media|convert video and audio|ffmpeg -i in.mp4 out.mp3|
+imagemagick|media|edit images from the terminal|magick in.png -resize 50% out.png|
+btop|system|pretty system monitor|btop|
+htop|system|simple system monitor|htop|
+ncdu|system|see what fills your storage|ncdu ~|
+tldr|system|short examples for any command|tldr tar|
+fastfetch|system|system info with a logo|fastfetch|
+proot-distro|system|run ubuntu/debian/arch inside termux|proot-distro install ubuntu|termux
+termux-api|system|control the phone (battery, clipboard...)|termux-battery-status|termux
+apktool|security|unpack and rebuild apks|apktool d app.apk|
+nmap|security|scan your own network for open ports|nmap -sV 192.168.1.1|
+sqlmap|security|test your own sites for sql injection|sqlmap -u <url>|pip:sqlmap
+sherlock|security|find where a username is used|sherlock <username>|pip:sherlock-project
+blackbird|security|find accounts by username|blackbird -u <username>|pip:blackbird-osint
+metasploit|security|pentest framework|msfconsole|note:not in the normal repos anymore. see docs.metasploit.com for the official install.
+cmatrix|fun|matrix rain|cmatrix|
+figlet|fun|big ascii text|figlet hello|
+sl|fun|a train drives by|sl|
+linutil|desktop|chris titus toolbox: apps, tweaks, setups|linutil|fn:linutil
+aerospace|desktop|tiling windows for macos (i3-like)|aerospace (see its guide)|fn:aerospace
+omarchy|desktop|full arch + hyprland desktop, by DHH|see the link|link:https://github.com/basecamp/omarchy
+hyde|desktop|hyprland desktop, lots of themes|see the link|link:https://github.com/HyDE-Project/HyDE
+ml4w|desktop|hyprland desktop with a settings app|see the link|link:https://github.com/mylinuxforwork/dotfiles
+end4-dots|desktop|material-style hyprland desktop|see the link|link:https://github.com/end-4/dots-hyprland
+jakoolit|desktop|hyprland with installers for many distros|see the link|link:https://github.com/JaKooLit/Hyprland-Dots
+caelestia|desktop|lighter modern hyprland desktop|see the link|link:https://github.com/caelestia-dots/shell
+noctalia|desktop|all-in-one wayland desktop shell|see the link|link:https://github.com/noctalia-dev/noctalia
+gh0stzk|desktop|fast bspwm (x11) desktop, 18 themes|see the link|link:https://github.com/gh0stzk/dotfiles
+'
+
+# the command name, when it differs from the package name
+bin_of() {
+  case "$1" in
+    neovim) echo nvim ;; git-delta) echo delta ;; python) echo python3 ;; nodejs) echo node ;;
+    golang) echo go ;; rust) echo cargo ;; imagemagick) echo magick ;; aria2) echo aria2c ;;
+    httpie) echo http ;; termux-api) echo termux-battery-status ;; metasploit) echo msfconsole ;;
+    *) echo "$1" ;;
+  esac
+}
+
+# --- special installers ------------------------------------------------------
+install_lazyvim() {
+  want nvim neovim; want git
+  local d="${XDG_CONFIG_HOME:-$HOME/.config}/nvim" stamp x; stamp=$(date +%Y%m%d-%H%M%S)
+  if [ -e "$d" ]; then
+    ask "you already have a neovim config. move it to nvim.backup.$stamp and install LazyVim?" y || return 1
+    mv "$d" "$d.backup.$stamp"
+    for x in "${XDG_DATA_HOME:-$HOME/.local/share}/nvim" "${XDG_STATE_HOME:-$HOME/.local/state}/nvim" "${XDG_CACHE_HOME:-$HOME/.cache}/nvim"; do
+      [ -e "$x" ] && mv "$x" "$x.backup.$stamp"
+    done
+  fi
+  git clone -q --depth 1 https://github.com/LazyVim/starter "$d" && rm -rf "$d/.git"
+}
+install_linutil() {
+  say "linutil is chris titus's toolbox. this runs his script from christitus.com/linux"
+  ask "run it now?" y || return 1
+  curl -fsSL https://christitus.com/linux | sh
+}
+install_aerospace() {
+  is_mac || { warn "aerospace is for macos."; return 1; }
+  brew install --cask nikitabobko/tap/aerospace
+}
+
+rows_() { printf '%s\n' "$TOOLS" | grep -v '^$'; }
+
+if [ "${1:-}" = list ]; then
+  rows_ | awk -F'|' '{printf "  %-13s %-9s %s\n", $1, $2, $3}'; exit 0
+fi
+
+# hide termux-only tools when we're not on termux
+menu=$(rows_ | while IFS='|' read -r name grp desc use how; do
+  [ "$how" = termux ] && ! is_termux && continue
+  # desktop stuff only shows where it can work
+  case "$name:$how" in
+    aerospace:*) is_mac || continue ;;
+    linutil:*|*:link:*) { [ "$(uname -s)" = Linux ] && ! is_termux && ! is_wsl; } || continue ;;
+  esac
+  mark=" "; has "$(bin_of "$name")" && mark="*"
+  printf '%s %-13s %-9s %s\n' "$mark" "$name" "$grp" "$desc"
+done)
+
+sel=$(printf '%s\n' "$menu" | pick --multi --prompt="install > " \
+  --header="tab = mark   enter = install   * = already installed") || exit 0
+[ -n "$sel" ] || { say "nothing picked."; exit 0; }
+
+# first run on termux: turn on the extra repos some tools live in
+if is_termux && [ ! -f "$MYTERM_STATE/ninja-ready" ]; then
+  say "first time: enabling extra termux repos..."
+  pkg install -y tur-repo x11-repo >/dev/null 2>&1; touch "$MYTERM_STATE/ninja-ready"
+fi
+
+done_list=""; failed=""
+for name in $(printf '%s\n' "$sel" | awk '{print $2}'); do
+  line=$(rows_ | grep "^$name|")
+  how=$(printf '%s' "$line" | cut -d'|' -f5)
+  say "installing $name..."
+  case "$how" in
+    pip:*)  pip_install "${how#pip:}" >/dev/null 2>&1 && done_list="$done_list $name" || failed="$failed $name" ;;
+    note:*) warn "$name: ${how#note:}" ;;
+    fn:*)   "install_${how#fn:}" && done_list="$done_list $name" || failed="$failed $name" ;;
+    link:*)
+      say "$name replaces your whole desktop (window manager, bar, themes), so i won't run it for you."
+      say "read its readme and use its own installer: ${how#link:}" ;;
+    *)      pkg_install "$name" && done_list="$done_list $name" || failed="$failed $name" ;;
+  esac
+done
+
+if [ -n "$done_list" ]; then
+  printf '\n'; ok "installed. here's how to use them:"; rule
+  for name in $done_list; do
+    use=$(rows_ | grep "^$name|" | cut -d'|' -f4)
+    printf '  %s%-13s%s %s\n' "$c_b" "$name" "$c_0" "$use"
+  done
+  rule
+fi
+[ -z "$failed" ] || warn "these didn't install:$failed  (try: $(install_hint "<name>"))"

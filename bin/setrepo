@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#? setrepo - pick the fastest termux package mirror (android only)
+#?
+#? usage:
+#?   setrepo          test mirrors near you and pick one
+#?   setrepo classic  open termux's own mirror picker
+#?
+#? slow 'pkg install'? this usually fixes it.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+android_only setrepo
+is_termux || die "this needs termux."
+[ "${1:-}" = classic ] && exec termux-change-repo
+
+MIRRORS="$PREFIX/etc/termux/mirrors"
+[ -d "$MIRRORS" ] || { warn "this termux is too old for mirror files, opening the classic picker."; exec termux-change-repo; }
+want curl
+
+region=$(printf '%s\n' all $(ls "$MIRRORS" | grep -v '\.' ) | pick --prompt="region > " --header="pick 'all' if you're not sure") || exit 0
+[ "$region" = all ] && dir="$MIRRORS" || dir="$MIRRORS/$region"
+results=$(mktemp)
+say "testing mirrors (takes a few seconds)..."
+for m in $(find "$dir" -type f ! -name '*dpkg*' ! -name '*~'); do
+  url=$(grep -m1 'MAIN=' "$m" | cut -d'"' -f2); [ -n "$url" ] || continue
+  t=$(curl -o /dev/null -s -w '%{time_total}' --connect-timeout 2 --max-time 5 "${url%/}/dists/stable/Release") || t=99
+  printf '%s  %s  %s\n' "$t" "$(basename "$m")" "$m" >>"$results"
+  printf '  %-28s %ss\n' "$(basename "$m")" "$t"
+done
+sel=$(sort -n "$results" | awk '{printf "%-8s %-28s %s\n", $1"s", $2, $3}' \
+  | pick --prompt="use > " --header="fastest first" --with-nth=1,2) || { rm -f "$results"; exit 0; }
+rm -f "$results"
+path=$(printf '%s' "$sel" | awk '{print $3}')
+ln -sfn "$path" "$PREFIX/etc/termux/chosen_mirrors"
+ok "using $(basename "$path"). updating package lists..."
+pkg update -y

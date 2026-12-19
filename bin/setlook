@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#? setlook - change the terminal font (nerd fonts, so icons show up)
+#?
+#? usage:
+#?   setlook          pick a font from a list
+#?   setlook Meslo    install that one straight away
+#?
+#? termux: the font is applied right away.
+#? desktop: the font gets installed for your user, then pick it in your
+#?          terminal's settings (look for "<name> Nerd Font").
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+
+if is_termux; then
+  exec bash "$MYTERM_HOME/vendor/termux-nf" "$@"
+fi
+
+FONTS="Meslo JetBrainsMono FiraCode CascadiaCode Hack Iosevka UbuntuMono SourceCodePro"
+font="${1:-}"
+[ -n "$font" ] || font=$(printf '%s\n' $FONTS | pick --prompt="font > " --header="all of these are nerd fonts") || exit 0
+[ -n "$font" ] || exit 0
+
+want curl; want unzip
+if is_mac; then dest="$HOME/Library/Fonts"; else dest="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/NerdFonts"; fi
+mkdir -p "$dest"
+tmp=$(mktemp -d)
+say "downloading $font nerd font..."
+curl -fL --progress-bar -o "$tmp/f.zip" "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$font.zip" \
+  || { rm -rf "$tmp"; die "download failed. check the name (try one from the list) and your internet."; }
+unzip -oq "$tmp/f.zip" -d "$tmp/f"
+find "$tmp/f" \( -name '*.ttf' -o -name '*.otf' \) ! -name '*Propo*' -exec cp {} "$dest/" \;
+rm -rf "$tmp"
+has fc-cache && fc-cache -f "$dest" >/dev/null 2>&1
+ok "installed $font nerd font into $dest"
+say "now open your terminal settings and pick the font '$font Nerd Font' (or '$font Nerd Font Mono')."

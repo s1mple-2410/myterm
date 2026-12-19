@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+#? amv - open android settings screens from the terminal (android only)
+#?
+#? usage:
+#?   amv          pick a screen from the list (type to search)
+#?   amv wifi     jump straight there (any word from the list works)
+#?   amv add      save your own shortcut (any android settings action)
+#?   amv rm       delete one of your shortcuts
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+android_only amv
+
+MINE="$MYTERM_STATE/amv.txt"; touch "$MINE"
+
+# label|what to run
+BUILTIN='home|am start -a android.intent.action.MAIN -c android.intent.category.HOME
+back|input keyevent 4
+wifi|am start -a android.settings.WIFI_SETTINGS
+bluetooth|am start -a android.settings.BLUETOOTH_SETTINGS
+display & brightness|am start -a android.settings.DISPLAY_SETTINGS
+sound & volume|am start -a android.settings.SOUND_SETTINGS
+battery|am start -a android.intent.action.POWER_USAGE_SUMMARY
+developer options|am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS
+date & time|am start -a android.settings.DATE_SETTINGS
+location|am start -a android.settings.LOCATION_SOURCE_SETTINGS
+storage|am start -a android.settings.INTERNAL_STORAGE_SETTINGS
+about phone|am start -a android.settings.DEVICE_INFO_SETTINGS
+airplane mode|am start -a android.settings.AIRPLANE_MODE_SETTINGS
+do not disturb|am start -a android.settings.ZEN_MODE_SETTINGS
+accessibility|am start -a android.settings.ACCESSIBILITY_SETTINGS
+apps|am start -a android.settings.MANAGE_APPLICATIONS_SETTINGS
+security & lock|am start -a android.settings.SECURITY_SETTINGS
+accounts & sync|am start -a android.settings.SYNC_SETTINGS
+keyboard & language|am start -a android.settings.INPUT_METHOD_SETTINGS
+privacy|am start -a android.settings.PRIVACY_SETTINGS
+open a website|ASK_URL
+force stop an app|ASK_PKG
+send a test notification|termux-notification -t myterm -c "hello from your terminal"'
+
+all() { printf '%s\n' "$BUILTIN"; cat "$MINE"; }
+
+run() {
+  case "$1" in
+    ASK_URL) printf 'website (like example.com): '; read -r u; am start -a android.intent.action.VIEW -d "https://${u#https://}" >/dev/null ;;
+    ASK_PKG) p=$(pm list packages 2>/dev/null | sed 's/^package://' | sort | pick --prompt="force stop > ") && [ -n "$p" ] && am force-stop "$p" && ok "stopped $p" ;;
+    *) sh -c "$1" >/dev/null 2>&1 || warn "android said no. this screen may not exist on your phone." ;;
+  esac
+}
+
+case "${1:-}" in
+  add)
+    say "the action looks like: android.settings.WIFI_SETTINGS"
+    printf 'name: '; read -r lab; printf 'action: '; read -r act
+    [ -n "$lab" ] && [ -n "$act" ] || die "need both a name and an action."
+    printf '%s|am start -a %s\n' "$lab" "$act" >>"$MINE"; ok "added '$lab'"; exit 0 ;;
+  rm)
+    t=$(cut -d'|' -f1 "$MINE" | pick --prompt="delete > ") || exit 0
+    grep -v "^$t|" "$MINE" >"$MINE.tmp"; mv "$MINE.tmp" "$MINE"; ok "deleted $t"; exit 0 ;;
+  "") line=$(all | pick --delimiter='|' --with-nth=1 --prompt="android > ") || exit 0 ;;
+  *)  line=$(all | grep -i -m1 "^[^|]*$*") || die "nothing matches '$*'. run 'amv' to see the list." ;;
+esac
+[ -n "$line" ] && run "${line#*|}"

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#? note - super quick notes, saved with the time
+#?
+#? usage:
+#?   note buy milk      add a note
+#?   note               show all notes
+#?   note -e            open the notes file in your editor
+#?   note -c            clear all notes (asks first)
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+file="$MYTERM_STATE/notes.txt"
+case "${1:-}" in
+  "")  [ -s "$file" ] && cat "$file" || say "no notes yet. add one: note something to remember" ;;
+  -e)  "${EDITOR:-nano}" "$file" ;;
+  -c)  ask "delete all notes?" && : >"$file" && ok "cleared." ;;
+  *)   printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$*" >>"$file" && ok "noted." ;;
+esac

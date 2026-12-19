@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#? extract - unpack any archive. no need to remember tar flags.
+#?
+#? usage:
+#?   extract file.zip            unpack here
+#?   extract file.tar.gz out/    unpack into out/
+#?
+#? works with: zip, tar, tar.gz/tgz, tar.bz2, tar.xz, tar.zst, gz, bz2, xz, 7z, rar
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+f="${1:-}"; [ -n "$f" ] || usage 1
+[ -f "$f" ] || die "'$f' isn't a file."
+out="${2:-.}"; mkdir -p "$out"
+case "$f" in
+  *.tar.gz|*.tgz)   tar -xzf "$f" -C "$out" ;;
+  *.tar.bz2|*.tbz2) tar -xjf "$f" -C "$out" ;;
+  *.tar.xz|*.txz)   tar -xJf "$f" -C "$out" ;;
+  *.tar.zst)        want zstd; tar --zstd -xf "$f" -C "$out" ;;
+  *.tar)            tar -xf "$f" -C "$out" ;;
+  *.zip|*.apk|*.jar) want unzip; unzip -o "$f" -d "$out" ;;
+  *.7z)             want 7z p7zip; 7z x "$f" -o"$out" ;;
+  *.rar)            want unrar; unrar x -o+ "$f" "$out/" ;;
+  *.gz)             gunzip -k "$f" ;;
+  *.bz2)            bunzip2 -k "$f" ;;
+  *.xz)             unxz -k "$f" ;;
+  *) die "don't know how to unpack '$f'." ;;
+esac && ok "unpacked $f"

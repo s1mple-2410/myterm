@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#? backup - make a quick copy with the date and time in the name
+#?
+#? usage:
+#?   backup notes.txt     -> notes.txt.backup.20261219-142530
+#?   backup myfolder
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+[ -n "${1:-}" ] || usage 1
+for item in "$@"; do
+  [ -e "$item" ] || { warn "'$item' doesn't exist, skipping"; continue; }
+  dest="${item%/}.backup.$(date +%Y%m%d-%H%M%S)"
+  cp -R "$item" "$dest" && ok "$item -> $dest"
+done
