@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+#? delete - remove many files and folders at once, safely (they go to the trash first)
+#?
+#? usage:
+#?   delete                 pick files/folders here (tab marks several, sizes shown)
+#?   delete old-site *.log  move these to the trash
+#?   delete undo            pick things from the trash and put them back
+#?   delete trash           see what's in the trash and how big it is
+#?   delete empty           empty the trash for good
+#?   delete --now x         skip the trash, delete for good (asks first)
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+TRASH="${XDG_DATA_HOME:-$HOME/.local/share}/Trash"   # same trash your linux desktop uses
+mkdir -p "$TRASH/files" "$TRASH/info"
+
+to_trash() {
+  local p="$1" abs base name n=1
+  abs="$(cd "$(dirname "$p")" && pwd)/$(basename "$p")"; base=$(basename "$p"); name=$base
+  while [ -e "$TRASH/files/$name" ]; do n=$((n + 1)); name="$base.$n"; done
+  printf '[Trash Info]\nPath=%s\nDeletionDate=%s\n' "$abs" "$(date +%Y-%m-%dT%H:%M:%S)" >"$TRASH/info/$name.trashinfo"
+  mv "$p" "$TRASH/files/$name" || { rm -f "$TRASH/info/$name.trashinfo"; return 1; }
+}
+
+now=; args=()
+for a in "$@"; do [ "$a" = --now ] && now=1 || args+=("$a"); done
+set -- "${args[@]}"
+
+case "${1:-}" in
+  -h|--help|help) usage "$0" ;;
+  trash)
+    [ -n "$(ls -A "$TRASH/files")" ] || { say "the trash is empty."; exit 0; }
+    du -sh "$TRASH/files"/* 2>/dev/null | sed "s|$TRASH/files/||"
+    say "total: $(du -sh "$TRASH/files" | cut -f1). 'delete undo' puts things back, 'delete empty' clears it." ;;
+  empty)
+    [ -n "$(ls -A "$TRASH/files")" ] || { say "the trash is already empty."; exit 0; }
+    ask "empty the trash ($(du -sh "$TRASH/files" | cut -f1))? this can't be undone" n || exit 0
+    rm -rf "$TRASH/files" "$TRASH/info" && ok "trash emptied." ;;
+  undo)
+    sel=$(ls -A1 "$TRASH/files" | pick --multi --prompt 'put back > ' --header 'tab marks several' \
+          --preview "grep Path= '$TRASH/info/{}.trashinfo' 2>/dev/null | cut -d= -f2-")
+    [ -n "$sel" ] || exit 0
+    printf '%s\n' "$sel" | while IFS= read -r n; do
+      back=$(grep '^Path=' "$TRASH/info/$n.trashinfo" 2>/dev/null | cut -d= -f2-); [ -n "$back" ] || back="./$n"
+      if [ -e "$back" ]; then warn "'$back' exists already, skipping $n"; continue; fi
+      mkdir -p "$(dirname "$back")" && mv "$TRASH/files/$n" "$back" && rm -f "$TRASH/info/$n.trashinfo" && ok "put back: $back"
+    done ;;
+  *)
+    if [ $# -eq 0 ]; then
+      explain "pick with tab, then enter. things go to the trash, so 'delete undo' can bring them back."
+      sel=$(du -sh -- * .[!.]* 2>/dev/null | sort -rh | pick --multi --prompt 'delete > ' \
+            --header 'biggest first. tab marks several. enter deletes them' | cut -f2-)
+      [ -n "$sel" ] || exit 0
+      old_ifs=$IFS; IFS=$'\n'; set -- $sel; IFS=$old_ifs
+    fi
+    for p in "$@"; do printf '  %6s  %s\n' "$(du -sh -- "$p" 2>/dev/null | cut -f1)" "$p"; done
+    if [ -n "$now" ]; then
+      ask "delete these $# for good? this can't be undone" n || exit 0
+      for p in "$@"; do rm -rf -- "$p" && ok "deleted $p"; done
+    else
+      ask "move these $# to the trash?" y '!' || exit 0
+      for p in "$@"; do
+        [ -e "$p" ] || { warn "'$p' doesn't exist"; continue; }
+        case "$(cd "$(dirname "$p")" && pwd)/$(basename "$p")" in "$HOME"|/|"$TRASH"*) warn "not deleting $p"; continue ;; esac
+        to_trash "$p" && ok "trashed $p"
+      done
+      say "changed your mind? delete undo"
+    fi ;;
+esac

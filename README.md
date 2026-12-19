@@ -38,6 +38,7 @@ If you're a pro: every menu item is a normal command with flags, nothing is hidd
 - **Android extras**: open settings screens, pull APKs, move files between Termux and your phone
 - **Fast on phones**: zsh plugins load after the prompt shows, and tool setup is saved once instead of redone on every tab
 - **Update alerts**: checks once a day in the background. the dashboard and menu tell you when a new version is out
+- **Backups made easy**: `backup`, pick folders, add a tag like `before-redesign`. node_modules and caches are skipped so backups stay small
 - **Safe install**: your old files get backed up, and uninstall puts them back
 
 ---
@@ -180,7 +181,8 @@ Every command has `--help`. Here are the main ones. The full list with examples 
 | `bigfiles` | find files over 100MB (or `bigfiles 1G`) |
 | `disk` | the biggest things inside a folder |
 | `extract <file>` | unpack zip, tar.gz, 7z, rar... |
-| `backup <file>` | quick copy with the date in the name |
+| `backup` | save folders (a website, a project) as small files with a tag. `backup list`, `backup restore` |
+| `delete` | pick many files/folders and remove them. they go to the trash, `delete undo` brings them back |
 | `replace <old> <new>` | find & replace text in many files (shows them and asks first) |
 | `note` | quick notes. `note buy milk`, then `note` to read them |
 | `copyfile` / `pastefile` | file → clipboard / clipboard → file |

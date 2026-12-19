@@ -365,7 +365,115 @@ function global:extract {
     else { Warn 'for 7z/rar install 7-zip: winget install 7zip.7zip'; return }
     Ok "unpacked $f"
 }
-function global:backup { foreach ($i in $args) { $d = "$($i.TrimEnd('\','/')).backup.$(Get-Date -Format yyyyMMdd-HHmmss)"; Copy-Item $i $d -Recurse; Ok "$i -> $d" } }
+# backup: folders -> small name__tag__date.tar.gz files (same format as linux/android, uses windows' own tar)
+# windows' own tar (git's tar reads 'C:' as a network host)
+function script:Tar { $t = Join-Path $env:SystemRoot 'System32\tar.exe'; if (Test-Path $t) { & $t @args } else { & tar @args } }
+function script:SizeText($b) { if ($b -ge 1GB) { '{0:N1}G' -f ($b / 1GB) } elseif ($b -ge 1MB) { '{0:N1}M' -f ($b / 1MB) } else { '{0:N0}K' -f [Math]::Max(1, $b / 1KB) } }
+function script:BackupDir { $f = Join-Path $env:MYTERM_STATE 'backup-dir'; if ($env:MYTERM_BACKUPS) { $env:MYTERM_BACKUPS } elseif (Test-Path $f) { (Get-Content $f -First 1) } else { Join-Path $HOME 'backups' } }
+function script:BackupRows {
+    $d = BackupDir; if (-not (Test-Path $d)) { return }
+    Get-ChildItem $d -Filter *.tar.gz | Sort-Object LastWriteTime | ForEach-Object {
+        $b = $_.Name -replace '\.tar\.gz$', ''; $p = $b -split '__'
+        $tag = if ($p.Count -ge 3) { $p[1] } else { '-' }
+        "{0,-22} {1,-18} {2,-14} {3,6}`t{4}" -f $p[0], $tag, $p[-1], (SizeText $_.Length), $_.FullName
+    }
+}
+function global:backup {
+    $skip = 'node_modules', '.venv', 'venv', '__pycache__', '.next', '.nuxt', '.cache', '.parcel-cache', '.turbo', '.gradle'
+    $all = $args -contains '--all'; $tag = ''; $rest = @()
+    for ($i = 0; $i -lt $args.Count; $i++) { if ($args[$i] -in '-t', '--tag') { $tag = $args[$i + 1]; $i++ } elseif ($args[$i] -ne '--all') { $rest += $args[$i] } }
+    $tag = ($tag -replace '[^A-Za-z0-9._-]+', '-').Trim('-')
+    $dest = BackupDir
+    $save = {
+        param($paths)
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        $ex = if ($all) { @() } else { $skip | ForEach-Object { "--exclude=$_" } }
+        foreach ($p in $paths) {
+            if (-not (Test-Path $p)) { Warn "'$p' doesn't exist, skipping"; continue }
+            $full = (Resolve-Path $p).Path.TrimEnd('\', '/'); $name = Split-Path $full -Leaf
+            $out = Join-Path $dest ("{0}__{1}__{2}.tar.gz" -f $name, $(if ($tag) { $tag } else { 'none' }), (Get-Date -Format yyyyMMdd-HHmm))
+            Say "saving $name ..."
+            Tar -czf $out @ex -C (Split-Path $full) $name 2>$null
+            if ($LASTEXITCODE -eq 0) { Ok "$name -> $out ($(SizeText (Get-Item $out).Length))" } else { Remove-Item $out -ErrorAction SilentlyContinue; Warn "couldn't save '$p'" }
+        }
+    }
+    switch ($rest[0]) {
+        { $_ -in '-h', '--help', 'help' } {
+            'backup                        pick folders/files here (tab marks several), add a tag, save'
+            'backup mysite -t v1           save mysite with a tag'
+            'backup list | restore | rm    see, unpack (into a new folder) or delete backups'
+            'backup where D:\bk            change where backups are kept'
+            'backup -c file                quick copy next to the file'
+            return
+        }
+        { $_ -in '-c', 'copy' } { foreach ($i in ($rest | Select-Object -Skip 1)) { $d = "$($i.TrimEnd('\','/')).backup.$(Get-Date -Format yyyyMMdd-HHmmss)"; Copy-Item $i $d -Recurse; Ok "$i -> $d" }; return }
+        { $_ -in 'list', 'ls' } { $r = @(BackupRows); if (-not $r) { Say "no backups yet in $dest. make one: backup"; return }; '{0,-22} {1,-18} {2,-14} {3,6}' -f 'name', 'tag', 'date', 'size'; $r | ForEach-Object { ($_ -split "`t")[0] }; return }
+        'where' { if (-not $rest[1]) { Say "backups are kept in: $dest"; return }; New-Item -ItemType Directory -Force -Path $rest[1] | Out-Null; WriteUtf8 (Join-Path $env:MYTERM_STATE 'backup-dir') (Resolve-Path $rest[1]).Path; Ok "backups now go to $((Resolve-Path $rest[1]).Path)"; return }
+        'restore' {
+            $f = $rest[1]
+            if (-not $f) { $f = (BackupRows | Pick --prompt 'restore > ' --header 'pick a backup to unpack' --delimiter "`t" --with-nth 1) -split "`t" | Select-Object -Last 1 }
+            if (-not $f -or -not (Test-Path $f)) { return }
+            $to = Join-Path (Get-Location) ('restored-' + ((Split-Path $f -Leaf) -replace '\.tar\.gz$', ''))
+            Explain 'this unpacks the backup into a new folder, so nothing you have now gets overwritten.'
+            if (-not (Ask "unpack into $to ?" 'y')) { return }
+            New-Item -ItemType Directory -Force -Path $to | Out-Null; Tar -xzf $f -C $to; if ($LASTEXITCODE -eq 0) { Ok "restored to $to" }; return
+        }
+        { $_ -in 'rm', 'remove', 'delete' } {
+            $sel = @(BackupRows | Pick --multi --prompt 'delete > ' --header 'tab marks several. enter deletes them' --delimiter "`t" --with-nth 1 | ForEach-Object { ($_ -split "`t")[-1] })
+            if (-not $sel) { return }; $sel | ForEach-Object { "  $_" }
+            if (Ask "delete these $($sel.Count) backup(s) for good?" 'n') { $sel | Remove-Item -Force; Ok 'deleted.' }; return
+        }
+        $null {
+            Explain "pick what to save with tab, then enter. it's saved as one small compressed file in $dest."
+            $sel = @(Get-ChildItem -Force -Name | Pick --multi --prompt 'backup > ' --header 'tab marks several. enter saves them')
+            if (-not $sel) { return }
+            if (-not $tag) { $tag = ((Read-Host '  tag (like "before-update", enter to skip)') -replace '[^A-Za-z0-9._-]+', '-').Trim('-') }
+            & $save $sel; return
+        }
+        default { & $save $rest }
+    }
+}
+# delete: many files/folders at once. they go to the recycle bin, so you can get them back
+function global:delete {
+    $now = $args -contains '--now'; $rest = @($args | Where-Object { $_ -ne '--now' })
+    switch ($rest[0]) {
+        { $_ -in '-h', '--help', 'help' } {
+            'delete                 pick files/folders here (tab marks several, biggest first)'
+            'delete a b c           send these to the recycle bin'
+            'delete undo / trash    open the recycle bin to get things back'
+            'delete empty           empty the recycle bin for good'
+            'delete --now x         skip the recycle bin (asks first)'
+            return
+        }
+        { $_ -in 'undo', 'trash' } { Start-Process 'shell:RecycleBinFolder'; Say 'opened the recycle bin. right click -> restore puts things back.'; return }
+        'empty' { if (Ask 'empty the recycle bin? this cannot be undone' 'n') { Clear-RecycleBin -Force -ErrorAction SilentlyContinue; Ok 'recycle bin emptied.' }; return }
+    }
+    if (-not $rest) {
+        Explain "pick with tab, then enter. things go to the recycle bin, so you can get them back."
+        $rows = Get-ChildItem -Force | ForEach-Object {
+            $len = if ($_.PSIsContainer) { (Get-ChildItem $_.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum } else { $_.Length }
+            [pscustomobject]@{ Size = [double]$len; Name = $_.Name }
+        } | Sort-Object Size -Descending | ForEach-Object { "{0,8}`t{1}" -f (SizeText $_.Size), $_.Name }
+        $rest = @($rows | Pick --multi --prompt 'delete > ' --header 'biggest first. tab marks several. enter deletes them' | ForEach-Object { ($_ -split "`t")[-1] })
+        if (-not $rest) { return }
+    }
+    $rest | ForEach-Object { "  $_" }
+    if ($now) {
+        if (-not (Ask "delete these $($rest.Count) for good? this cannot be undone" 'n')) { return }
+        foreach ($p in $rest) { Remove-Item -LiteralPath $p -Recurse -Force; Ok "deleted $p" }; return
+    }
+    if (-not (Ask "send these $($rest.Count) to the recycle bin?" 'y' -Risky)) { return }
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    foreach ($p in $rest) {
+        if (-not (Test-Path -LiteralPath $p)) { Warn "'$p' doesn't exist"; continue }
+        $full = (Resolve-Path -LiteralPath $p).Path
+        if ($full.TrimEnd('\') -eq $HOME.TrimEnd('\') -or $full.Length -le 3) { Warn "not deleting $p"; continue }
+        $ui = [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs; $bin = [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin
+        if (Test-Path -LiteralPath $full -PathType Container) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($full, $ui, $bin) } else { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($full, $ui, $bin) }
+        Ok "recycled $p"
+    }
+    Say 'changed your mind? delete undo'
+}
 function global:checksum {
     $file = $args[0]; $expected = $args[1]   # $args is empty inside the pipeline below, so grab them first
     if (-not $file) { 'usage: checksum <file> [expected-hash]'; return }
@@ -765,6 +873,9 @@ function global:myterm {
         'install  check what is installed' = { myterm doctor }
         'files    browse files with preview' = { files }
         'files    search text inside files' = { $t = Read-Host 'text to find'; if ($t) { search $t } }
+        'files    backup - save folders with a tag' = { backup }
+        'files    backups - restore one' = { backup restore }
+        'files    delete many files/folders (recycle bin)' = { delete }
         'files    find big files' = { bigfiles }
         'files    biggest things in this folder' = { disk }
         'files    quick notes - show' = { note }

@@ -235,11 +235,19 @@ change the art with `art`, change the name with `myname`.
 ### `backup`
 
 ```
-backup - make a quick copy with the date and time in the name
+backup - save folders (a website, a project...) as small compressed files, with a tag
 
 usage:
-  backup notes.txt     -> notes.txt.backup.20261219-142530
-  backup myfolder
+  backup                      pick folders/files here (tab marks several), add a tag, save
+  backup mysite -t before-redesign     save 'mysite' with a tag
+  backup list                 see your backups (name, tag, date, size)
+  backup restore              pick a backup and unpack it (never overwrites, makes a new folder)
+  backup rm                   pick backups to delete
+  backup where ~/drive/bk     change where backups are kept (now: ~/backups)
+  backup -c notes.txt         quick copy next to the file (notes.txt.backup.<date>)
+
+stuff you can rebuild (node_modules, .venv, caches) is skipped so backups stay small.
+add --all to keep it.
 ```
 
 ### `bigfiles`
@@ -446,6 +454,20 @@ usage:
   cleanup    shows what it will clear and asks first
 
 safe: it doesn't touch your files, settings, or installed plugins.
+```
+
+### `delete`
+
+```
+delete - remove many files and folders at once, safely (they go to the trash first)
+
+usage:
+  delete                 pick files/folders here (tab marks several, sizes shown)
+  delete old-site *.log  move these to the trash
+  delete undo            pick things from the trash and put them back
+  delete trash           see what's in the trash and how big it is
+  delete empty           empty the trash for good
+  delete --now x         skip the trash, delete for good (asks first)
 ```
 
 ### `gitsetup`

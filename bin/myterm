@@ -36,7 +36,8 @@ search|search text inside files, with a preview|files|all
 bigfiles|list files bigger than 100MB (or any size)|files|all
 disk|biggest things in a folder|files|all
 extract|unpack any archive: zip, tar, 7z, rar...|files|all
-backup|make a timestamped copy of a file or folder|files|all
+backup|save folders (a site, a project) with a tag. list, restore|files|all
+delete|remove many files/folders at once (goes to the trash)|files|all
 replace|find & replace text in many files (asks first)|files|all
 checksum|md5/sha1/sha256 of a file|files|all
 encrypt|lock a file with a password (aes-256)|files|all
@@ -171,7 +172,9 @@ files|biggest things in this folder|disk
 files|quick notes - show|note
 files|quick notes - add|ASK:note:note
 files|unpack an archive|PICKFILE:extract
-files|back up a file or folder|PICKFILE:backup
+files|backup - save folders with a tag|backup
+files|backups - see, restore or delete them|backup restore
+files|delete many files/folders (trash, can undo)|delete
 android|android settings screens|settings
 android|copy an app apk here|getapk
 android|bring files from phone storage|phone in
