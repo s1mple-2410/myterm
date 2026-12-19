@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+#? run - see what you can do in this project folder, and run it. no need to remember npm/make/cargo commands.
+#?
+#? usage:
+#?   run            list everything you can run here, pick one
+#?   run <name>     run that one directly (example: run dev, run test)
+#?   run list       just print the list
+#?
+#? it understands: package.json (npm, pnpm, yarn, bun), python projects, Makefile,
+#? justfile, Cargo.toml (rust), go.mod, and docker compose files.
+#? it always shows the real command before running it, so you learn as you go.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+
+# every option is "name|what it does|the real command"
+opts=""
+add() { opts="$opts$1|$2|$3
+"; }
+
+# --- javascript ---------------------------------------------------------------
+if [ -f package.json ]; then
+  if [ -f pnpm-lock.yaml ]; then pm=pnpm
+  elif [ -f bun.lockb ] || [ -f bun.lock ]; then pm=bun
+  elif [ -f yarn.lock ]; then pm=yarn
+  else pm=npm; fi
+  [ -d node_modules ] || add install "download the packages this project needs (do this first)" "$pm install"
+  # read the "scripts" part of package.json with whatever we have
+  scripts=""
+  if has node; then
+    scripts=$(node -e 'const s=require("./package.json").scripts||{};for(const k in s)console.log(k+"\t"+s[k])' 2>/dev/null)
+  elif has python3; then
+    scripts=$(python3 -c 'import json;[print(k+"\t"+v) for k,v in (json.load(open("package.json")).get("scripts") or {}).items()]' 2>/dev/null)
+  fi
+  while IFS="$(printf '\t')" read -r k v; do
+    [ -n "$k" ] || continue
+    case "$k" in
+      dev) d="start it for development (reloads when you save)" ;;
+      start) d="start the app" ;;
+      build) d="make the final version for hosting" ;;
+      test) d="run the tests" ;;
+      lint) d="check the code for mistakes" ;;
+      preview) d="preview the built version" ;;
+      *) d="$v" ;;
+    esac
+    case "$pm:$k" in
+      npm:start|npm:test) add "$k" "$d" "npm $k" ;;
+      *) add "$k" "$d" "$pm run $k" ;;
+    esac
+  done <<EOF
+$scripts
+EOF
+  add outdated "see which packages have updates" "$pm outdated"
+fi
+
+# --- python -------------------------------------------------------------------
+if [ -f pyproject.toml ] || [ -f requirements.txt ] || ls ./*.py >/dev/null 2>&1; then
+  py=python3; has python3 || py=python
+  vb=.venv/bin; [ -d .venv/Scripts ] && vb=.venv/Scripts   # windows puts it in Scripts
+  if [ -f uv.lock ] && has uv; then
+    add sync "install what this project needs (uv)" "uv sync"
+  elif [ -f requirements.txt ] || [ -f pyproject.toml ]; then
+    if [ ! -d .venv ]; then
+      add venv "make a private python space for this project (.venv) and install what it needs" \
+        "$py -m venv .venv && $vb/pip install $( [ -f requirements.txt ] && echo '-r requirements.txt' || echo '-e .')"
+    else
+      add install "install what this project needs into .venv" \
+        "$vb/pip install $( [ -f requirements.txt ] && echo '-r requirements.txt' || echo '-e .')"
+    fi
+  fi
+  pyrun="$py"; [ -e "$vb/python" ] || [ -e "$vb/python.exe" ] && pyrun="$vb/python"
+  for f in main.py app.py manage.py server.py run.py; do
+    [ -f "$f" ] || continue
+    if [ "$f" = manage.py ]; then add runserver "start the django site" "$pyrun manage.py runserver"
+    else add "${f%.py}" "run $f" "$pyrun $f"; fi
+  done
+  { [ -d tests ] || ls test_*.py >/dev/null 2>&1; } && add pytest "run the tests" "$pyrun -m pytest"
+fi
+
+# --- make / just --------------------------------------------------------------
+if [ -f Makefile ] || [ -f makefile ]; then
+  for t in $(grep -E '^[A-Za-z0-9][A-Za-z0-9_.-]*:([^=]|$)' Makefile makefile 2>/dev/null | cut -d: -f2 | sort -u); do
+    add "make-$t" "make target '$t'" "make $t"
+  done
+fi
+if [ -f justfile ] || [ -f Justfile ] || [ -f .justfile ]; then
+  if has just; then for t in $(just --summary 2>/dev/null); do add "just-$t" "just recipe '$t'" "just $t"; done
+  else add just "this project uses just. install it first" "tools just"; fi
+fi
+
+# --- rust / go ----------------------------------------------------------------
+if [ -f Cargo.toml ]; then
+  add cargo-run "build and start it" "cargo run"
+  add cargo-test "run the tests" "cargo test"
+  add cargo-build "make the fast final version" "cargo build --release"
+fi
+if [ -f go.mod ]; then
+  add go-run "build and start it" "go run ."
+  add go-test "run the tests" "go test ./..."
+  add go-build "make the final program" "go build ."
+fi
+
+# --- docker compose -----------------------------------------------------------
+for f in compose.yaml compose.yml docker-compose.yml docker-compose.yaml; do
+  [ -f "$f" ] || continue
+  add up "start all the containers in the background" "docker compose up -d"
+  add down "stop them" "docker compose down"
+  add logs "watch what they print" "docker compose logs -f"
+  break
+done
+
+opts=$(printf '%s' "$opts" | grep -v '^$')
+if [ -z "$opts" ]; then
+  say "i don't see a project here (no package.json, Makefile, python files...)."
+  say "go into your project folder first, or try: learn npm"
+  exit 1
+fi
+
+go_() {
+  say "running: ${c_b}$2${c_0}"
+  explain "this is the same as typing '$2' yourself. next time you can type it directly."
+  rule
+  bash -c "$2"
+}
+
+case "${1:-}" in
+  list)
+    printf '%s\n' "$opts" | while IFS='|' read -r n d c; do printf '  %s%-14s%s %s\n' "$c_b" "$n" "$c_0" "$d"; done ;;
+  "")
+    sel=$(printf '%s\n' "$opts" | awk -F'|' '{printf "%-14s %s\n", $1, $2}' | \
+      pick --prompt="run > " --header="enter = run it" \
+      --preview="printf '%s\n' \"$(printf '%s\n' "$opts" | sed 's/"/\\"/g')\" | grep \"^{1}|\" | cut -d'|' -f3" \
+      --preview-window="down,3,wrap") || exit 0
+    n=$(printf '%s' "$sel" | awk '{print $1}')
+    go_ "$n" "$(printf '%s\n' "$opts" | grep "^$n|" | head -1 | cut -d'|' -f3)" ;;
+  -h|--help) usage ;;
+  *)
+    line=$(printf '%s\n' "$opts" | grep -E "^($1|make-$1|just-$1|cargo-$1|go-$1)\|" | head -1)
+    [ -n "$line" ] || die "nothing called '$1' here. see: run list"
+    go_ "$1" "$(printf '%s' "$line" | cut -d'|' -f3)" ;;
+esac

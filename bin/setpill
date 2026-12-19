@@ -5,7 +5,7 @@
 #?   setpill       pick: rounded, sharp, slanted, flames, pixels, square
 #?   setpill -d    back to rounded
 #?
-#? needs a nerd font to look right (setlook installs one).
+#? needs a nerd font to look right (font installs one).
 
 MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 . "$MYTERM_HOME/core/lib.sh"

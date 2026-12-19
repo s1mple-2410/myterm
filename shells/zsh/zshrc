@@ -14,11 +14,11 @@ path=("$MYTERM_HOME/bin" "$HOME/.local/bin" "$HOME/bin" "$HOME/.cargo/bin" "$HOM
 export EDITOR="${EDITOR:-$(command -v nvim || command -v micro || command -v nano || echo vi)}"
 export VISUAL="$EDITOR"
 
-# --- colors from `setstyle` (desktop terminals; termux handles its own) ----
+# --- colors from `theme` (desktop terminals; termux handles its own) ----
 [[ -r "$MYTERM_STATE/colors.osc" && -z "$TMUX" ]] && cat "$MYTERM_STATE/colors.osc"
 
 # --- welcome dashboard -------------------------------------------------------
-[[ -o interactive && -z "$MYTERM_NO_DASH" ]] && "$MYTERM_HOME/bin/dash" --startup
+[[ -o interactive && -z "$MYTERM_NO_DASH" ]] && "$MYTERM_HOME/bin/welcome" --startup
 
 # --- history -----------------------------------------------------------------
 HISTFILE="$HOME/.zsh_history"
@@ -77,10 +77,17 @@ ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=8'   # grey suggestions, follows your theme
 
 # --- smart tools (only if installed) -------------------------------------------
 # zoxide replaces cd: `cd proj` jumps to the folder you visit most that matches
-(( $+commands[zoxide] )) && eval "$(zoxide init zsh --cmd cd)"
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh --cmd cd 2>/dev/null || zoxide init zsh)"
 (( $+commands[atuin] ))  && eval "$(atuin init zsh --disable-up-arrow)"
 if (( $+commands[fzf] )); then
-  source <(fzf --zsh 2>/dev/null) 2>/dev/null   # ctrl+t files, alt+c folders (fzf 0.48+)
+  if fzf --zsh >/dev/null 2>&1; then
+    source <(fzf --zsh)   # ctrl+t files, alt+c folders (fzf 0.48+)
+  else
+    # older fzf (debian 12, raspberry pi os): the key files ship with the package
+    for f in /usr/share/doc/fzf/examples/key-bindings.zsh /usr/share/fzf/key-bindings.zsh /usr/share/doc/fzf/examples/completion.zsh; do
+      [[ -r $f ]] && source $f
+    done
+  fi
   export FZF_DEFAULT_OPTS="--layout=reverse --border=rounded --info=inline --color=fg:7,hl:4,fg+:15,bg+:8,hl+:4,prompt:4,pointer:4,marker:2,border:8"
 fi
 

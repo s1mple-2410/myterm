@@ -16,10 +16,20 @@ export MYTERM_HOME
 MYTERM_STATE="${XDG_CONFIG_HOME:-$HOME/.config}/myterm"
 mkdir -p "$MYTERM_STATE" 2>/dev/null
 
+# your level: beginner, pro or advanced. change it with `myterm level`.
+#   beginner  explains what's going on and asks before doing things
+#   pro       short messages, answers the easy questions for you
+#   advanced  like pro, but quiet. use --help or `learn` when you want details
+# risky stuff (deleting, overwriting, running scripts from the internet) always asks.
+if [ -z "${MYTERM_LEVEL:-}" ]; then
+  MYTERM_LEVEL=$(cat "$MYTERM_STATE/level" 2>/dev/null)
+fi
+case "$MYTERM_LEVEL" in beginner|pro|advanced) ;; *) MYTERM_LEVEL=beginner ;; esac
+
 # ---------------------------------------------------------------------------
 # colors
 # we only use the 16 basic terminal colors on purpose. that way when you
-# run `setstyle`, every command and the prompt follow your new theme.
+# run `theme`, every command and the prompt follow your new theme.
 # set NO_COLOR=1 if you want plain text.
 # ---------------------------------------------------------------------------
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -32,13 +42,26 @@ fi
 say()  { printf '%s\n' "${c_acc}::${c_0} $*"; }
 ok()   { printf '%s\n' "${c_ok}ok${c_0} $*"; }
 warn() { printf '%s\n' "${c_warn}!!${c_0} $*" >&2; }
+# extra explanations, only for beginners. long lines wrap to the screen.
+explain() {
+  [ "$MYTERM_LEVEL" = beginner ] || return 0
+  local w; w=$(( $(cols) - 4 )); [ "$w" -lt 20 ] && w=20
+  printf '%s\n' "$*" | fold -s -w "$w" | sed "s/^/  ${c_dim}|${c_0} /"
+}
 die()  { printf '%s\n' "${c_err}xx${c_0} $*" >&2; exit 1; }
 
-# ask "question" [default y|n]  -> returns 0 for yes
+# ask "question" [default y|n] [!]  -> returns 0 for yes
+# pro and advanced users don't get asked the easy "yes by default" questions.
+# put "!" as the 3rd thing for questions that must always be asked.
+# questions that default to "no" are always asked too.
 ask() {
   local q="$1" def="${2:-n}" reply hint="[y/N]"
   [ "$def" = y ] && hint="[Y/n]"
   [ -n "${MYTERM_YES:-}" ] && return 0
+  if [ "$def" = y ] && [ "${3:-}" != "!" ] && [ "$MYTERM_LEVEL" != beginner ]; then
+    [ "$MYTERM_LEVEL" = pro ] && printf '%s\n' "${c_dim}?? $q yes (auto)${c_0}"
+    return 0
+  fi
   printf '%s ' "${c_acc}??${c_0} $q $hint"
   read -r reply </dev/tty || reply=""
   [ -z "$reply" ] && reply="$def"
@@ -53,6 +76,8 @@ is_termux()  { [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux/files/
 is_android() { is_termux || [ -f /system/build.prop ]; }
 is_mac()     { [ "$(uname -s)" = Darwin ]; }
 is_wsl()     { grep -qi microsoft /proc/version 2>/dev/null; }
+# raspberry pi (any model, any pi os / ubuntu / dietpi)
+is_pi()     { grep -qa "Raspberry Pi" /proc/device-tree/model 2>/dev/null; }
 is_msys()    { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; esac; return 1; }
 
 # stop early with a friendly message when a command only makes sense on a phone
@@ -107,6 +132,8 @@ text_width() {
 # packages. we figure out the right installer for this device.
 # ---------------------------------------------------------------------------
 pkg_manager() {
+  # MYTERM_PM=apt (etc) pretends to be another system. handy for testing.
+  [ -n "${MYTERM_PM:-}" ] && { echo "$MYTERM_PM"; return; }
   if is_termux; then echo pkg
   elif has brew; then echo brew
   elif has apt-get; then echo apt
@@ -173,6 +200,47 @@ pip_install() {
   elif is_termux; then pip install "$1"
   else python3 -m pip install --user "$1"
   fi
+}
+
+# get a program from the latest github release of a project, into ~/.local/bin.
+# used when the package manager doesn't have it or has a very old one
+# (debian 12 / raspberry pi os, older ubuntu).
+#   gh_bin <owner/repo> <file> <program>
+# <file> can use {arch} (amd64/arm64/arm), {march} (x86_64/aarch64/armv7l)
+# and {triple} (x86_64-unknown-linux-gnu, aarch64-..., arm-unknown-linux-gnueabihf)
+gh_bin() {
+  local repo="$1" file="$2" prog="$3" arch march triple tmp b
+  case "$(uname -m)" in
+    x86_64|amd64)  arch=amd64; march=x86_64;  triple=x86_64-unknown-linux-gnu ;;
+    aarch64|arm64) arch=arm64; march=aarch64; triple=aarch64-unknown-linux-gnu ;;
+    armv7*|armv6*) arch=arm;   march=armv7l;  triple=arm-unknown-linux-gnueabihf ;;
+    *) return 1 ;;
+  esac
+  file=$(printf '%s' "$file" | sed "s/{arch}/$arch/g; s/{march}/$march/g; s/{triple}/$triple/g")
+  tmp=$(mktemp -d 2>/dev/null) || return 1
+  if curl -fsSL "https://github.com/$repo/releases/latest/download/$file" -o "$tmp/dl" 2>/dev/null; then
+    case "$file" in
+      *.zip) (cd "$tmp" && unzip -q dl) ;;
+      *.tar.gz|*.tgz) tar -xzf "$tmp/dl" -C "$tmp" ;;
+      *) mv "$tmp/dl" "$tmp/$prog" ;;
+    esac 2>/dev/null
+    b=$(find "$tmp" -type f -name "$prog" 2>/dev/null | head -1)
+  fi
+  if [ -n "$b" ]; then
+    mkdir -p "$HOME/.local/bin" && chmod +x "$b" && mv "$b" "$HOME/.local/bin/$prog"
+  fi
+  rm -rf "$tmp"
+  # a build for a newer system won't start. don't leave it lying around
+  if [ -n "$b" ] && ! "$HOME/.local/bin/$prog" --version >/dev/null 2>&1; then rm -f "$HOME/.local/bin/$prog"; return 1; fi
+  [ -x "$HOME/.local/bin/$prog" ]
+}
+
+# is the installed version at least this? (ver_ok 0.48 "$(fzf --version)")
+ver_ok() {
+  local want="$1" have
+  have=$(printf '%s' "$2" | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)
+  [ -n "$have" ] || return 1
+  [ "$(printf '%s\n%s\n' "$want" "$have" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" = "$want" ]
 }
 
 # make sure a tool exists, offer to install it if not

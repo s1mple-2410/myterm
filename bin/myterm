@@ -8,6 +8,7 @@
 #?   myterm doctor      check what's installed and what's missing
 #?   myterm version     show which version you're on
 #?   myterm keys        list the keyboard shortcuts
+#?   myterm level       beginner, pro or advanced (how much it explains and asks)
 #?   myterm uninstall   remove everything and put your old files back
 #?
 #? every command also has its own help:  <command> --help
@@ -17,43 +18,45 @@ MYTERM_NO_HELP=1 . "$MYTERM_HOME/core/lib.sh"
 
 # name|what it does|group|where it works (all, android)
 COMMANDS='
-dash|welcome dashboard. "dash off" hides it on startup|look|all
-kawai|pick the ascii art on the dashboard|look|all
-setstyle|pick a color theme (360+), live preview|look|all
-setlook|change the font (nerd fonts)|look|all
-setprompt|change the prompt look from one menu|look|all
+learn|easy guides: terminal, git, npm, python, docker, ssh, hosting...|start|all
+run|see and run what this project can do (npm, python, make...)|start|all
+tools|install from 100+ handy tools, whenever you want|start|all
+welcome|welcome dashboard. "welcome off" hides it on startup|look|all
+art|pick the ascii art on the dashboard|look|all
+theme|pick a color theme (360+), live preview|look|all
+font|change the font (nerd fonts)|look|all
+style|change the prompt look from one menu|look|all
 seticon|change the prompt arrow, e.g. seticon λ|look|all
 setframe|change the lines around the prompt|look|all
 setpill|change the rounded ends of the prompt blocks|look|all
-setname|change the name on the dashboard|look|all
-setbg|set a wallpaper behind the terminal|look|android
-peek|browse files with a preview|files|all
-ftext|search text inside files, with a preview|files|all
-findbig|list files bigger than 100MB (or any size)|files|all
-duf|biggest things in a folder|files|all
+myname|change the name on the dashboard|look|all
+wallpaper|set a wallpaper behind the terminal|look|android
+files|browse files with a preview|files|all
+search|search text inside files, with a preview|files|all
+bigfiles|list files bigger than 100MB (or any size)|files|all
+disk|biggest things in a folder|files|all
 extract|unpack any archive: zip, tar, 7z, rar...|files|all
 backup|make a timestamped copy of a file or folder|files|all
-freplace|find & replace text in many files (asks first)|files|all
+replace|find & replace text in many files (asks first)|files|all
 checksum|md5/sha1/sha256 of a file|files|all
 encrypt|lock a file with a password (aes-256)|files|all
 decrypt|unlock a file made by encrypt|files|all
 note|quick notes. "note buy milk", then "note" to read|files|all
-warp|move files between termux and phone storage|files|android
-copyclip|copy a file into the clipboard|clip|all
-rep|save the clipboard into a file|clip|all
-runclip|run python code from the clipboard|clip|all
-host|serve the current folder (or start the project)|net|all
-beam|use this terminal from a browser on your wifi|net|all
-reveal|show your local and public ip|net|all
-tssh|start/stop an ssh server|net|all
-ninja|pick and install 30+ handy tools|system|all
-up|update all your system packages|system|all
-scrub|clear caches and leftover junk|system|all
-fkill|pick running programs and stop them|system|all
-gfix|apply sensible git settings (asks first)|system|all
-setrepo|pick the fastest termux mirror|system|android
-amv|open android settings screens from the terminal|android|android
-snatch|copy an installed app'"'"'s apk here|android|android
+phone|move files between termux and phone storage|files|android
+copyfile|copy a file into the clipboard|clip|all
+pastefile|save the clipboard into a file|clip|all
+runcopied|run python code from the clipboard|clip|all
+share|serve the current folder (or start the project)|net|all
+webterm|use this terminal from a browser on your wifi|net|all
+myip|show your local and public ip|net|all
+sshserver|start/stop an ssh server|net|all
+upgrade|update all your system packages|system|all
+cleanup|clear caches and leftover junk|system|all
+killapp|pick running programs and stop them|system|all
+gitsetup|apply sensible git settings (asks first)|system|all
+mirror|pick the fastest termux mirror|system|android
+settings|open android settings screens from the terminal|android|android
+getapk|copy an installed app'"'"'s apk here|android|android
 myterm|help, update, doctor, uninstall|system|all
 '
 
@@ -72,7 +75,7 @@ gco gb glog|git checkout, branches, pretty log
 gundo|undo the last commit (keeps your changes)
 lg|lazygit
 x / bk|extract / backup
-serve|share this folder (same as host)
+serve|share this folder (same as share)
 t|tmux: join the "main" session or start it
 cheat <cmd>|quick examples for any command
 please|run your last command again with sudo
@@ -86,7 +89,7 @@ off|uninstall myterm
 
 group_title() {
   case "$1" in
-    look) echo "look & feel" ;; files) echo "files" ;; clip) echo "clipboard" ;;
+    start) echo "start here" ;; look) echo "look & feel" ;; files) echo "files" ;; clip) echo "clipboard" ;;
     net) echo "network" ;; system) echo "system" ;; android) echo "android only" ;;
   esac
 }
@@ -96,7 +99,7 @@ show_help() {
   W=$(cols)
   room=$((W - name_w - 4)); [ "$room" -lt 20 ] && room=20
   printf '\n  %smyterm%s - every command has --help for details\n' "$c_b" "$c_0"
-  for g in look files clip net system android; do
+  for g in start look files clip net system android; do
     printf '\n  %s%s%s\n' "$c_acc" "$(group_title "$g")" "$c_0"
     printf '%s\n' "$COMMANDS" | while IFS='|' read -r name desc grp where; do
       [ "$grp" = "$g" ] || continue
@@ -144,40 +147,43 @@ doctor() {
 # each row: category|what you see|what runs. "ASK:question:command" asks first.
 # ---------------------------------------------------------------------------
 MENU='
-style|colors - pick a color theme|setstyle
-style|font - pick a nerd font|setlook
-style|prompt - arrow, frame, pill shape|setprompt
-style|ascii art on the dashboard|kawai
-style|your name on the dashboard|ASK:your name:setname
-style|dashboard on startup: turn off|dash off
-style|dashboard on startup: turn on|dash on
-style|wallpaper (android)|setbg
+start|learn - easy guides (npm, git, docker, hosting...)|learn
+start|run - what can I run in this folder?|run
+start|my level: beginner / pro / advanced|myterm level
+style|colors - pick a color theme|theme
+style|font - pick a nerd font|font
+style|prompt - arrow, frame, pill shape|style
+style|ascii art on the dashboard|art
+style|your name on the dashboard|ASK:your name:myname
+style|dashboard on startup: turn off|welcome off
+style|dashboard on startup: turn on|welcome on
+style|wallpaper (android)|wallpaper
 style|reset colors and prompt to default|RESET
-install|tools - pick from 40+ (git, python, ffmpeg...)|ninja
-install|update system packages|up
+install|tools - pick from 100+ (git, node, docker, caddy...)|tools
+install|update system packages|upgrade
 install|update myterm itself|myterm update
 install|check what is installed|myterm doctor
-files|browse files with preview|peek
-files|search text inside files|ASK:text to find:ftext
-files|find big files|findbig
-files|biggest things in this folder|duf
+files|browse files with preview|files
+files|search text inside files|ASK:text to find:search
+files|find big files|bigfiles
+files|biggest things in this folder|disk
 files|quick notes - show|note
 files|quick notes - add|ASK:note:note
 files|unpack an archive|PICKFILE:extract
 files|back up a file or folder|PICKFILE:backup
-android|android settings screens|amv
-android|copy an app apk here|snatch
-android|bring files from phone storage|warp in
-android|send files to phone downloads|warp out
-android|fastest package mirror|setrepo
-network|my ip addresses|reveal
-network|share this folder on wifi|host
-network|terminal in a browser (view only)|beam
-network|ssh server - start|tssh start
-network|ssh server - stop|tssh stop
-system|stop running programs|fkill
-system|clean caches|scrub
-system|git good defaults|gfix
+android|android settings screens|settings
+android|copy an app apk here|getapk
+android|bring files from phone storage|phone in
+android|send files to phone downloads|phone out
+android|fastest package mirror|mirror
+network|my ip addresses|myip
+network|share this folder on wifi|share
+network|terminal in a browser (view only)|webterm
+network|ssh server - start|sshserver start
+network|ssh server - stop|sshserver stop
+system|stop running programs|killapp
+system|clean caches|cleanup
+system|git good defaults|gitsetup
 help|all commands|myterm help
 help|keyboard shortcuts|myterm keys
 help|uninstall myterm|myterm uninstall
@@ -231,8 +237,8 @@ menu() {
       f=$(ls -A | pick --prompt="${cmd#PICKFILE:} > ") || return 0
       "$MYTERM_HOME/bin/${cmd#PICKFILE:}" "$f" ;;
     RESET)
-      ask "reset colors and prompt to default?" y || return 0
-      "$MYTERM_HOME/bin/setstyle" reset; "$MYTERM_HOME/bin/setprompt" reset ;;
+      ask "reset colors and prompt to default?" y ! || return 0
+      "$MYTERM_HOME/bin/theme" reset; "$MYTERM_HOME/bin/style" reset ;;
     *) set -- $cmd; first=$1; shift; "$MYTERM_HOME/bin/$first" "$@" ;;
   esac
 }
@@ -243,6 +249,23 @@ case "${1:-}" in
     if [ -t 0 ] && [ -t 1 ] && has fzf; then menu; else show_help; fi ;;
   help|-h|--help) show_help ;;
   keys) keys ;;
+  level)
+    case "${2:-}" in
+      beginner|pro|advanced) lv="$2" ;;
+      "") printf '  you are: %s%s%s\n\n' "$c_b" "$MYTERM_LEVEL" "$c_0"
+          if [ -t 0 ] && has fzf; then
+            lv=$(printf '%s\n' "beginner   explains things and asks before doing them" \
+              "pro        short messages, answers easy questions for you" \
+              "advanced   quiet. details only when you ask (--help, learn)" | \
+              pick --prompt="level > " | awk '{print $1}') || exit 0
+          else say "set it with: myterm level beginner|pro|advanced"; exit 0; fi ;;
+      *) die "pick one: beginner, pro or advanced" ;;
+    esac
+    [ -n "$lv" ] || exit 0
+    printf '%s\n' "$lv" > "$MYTERM_STATE/level"
+    ok "level set to $lv."
+    [ "$lv" = beginner ] && say "you'll see little '|' notes explaining things. 'learn' has easy guides."
+    [ "$lv" = advanced ] && say "it'll stay quiet now. risky things (deleting, running scripts) still ask." ;;
   menu) menu ;;
   update)
     [ -d "$MYTERM_HOME/.git" ] || die "this copy wasn't installed with git, so it can't self-update. re-run the installer."

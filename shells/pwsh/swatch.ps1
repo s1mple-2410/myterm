@@ -1,4 +1,4 @@
-# shells/pwsh/swatch.ps1 - draws a theme preview for `setstyle` on windows.
+# shells/pwsh/swatch.ps1 - draws a theme preview for `theme` on windows.
 # fzf runs this for the highlighted theme. usage: swatch.ps1 <theme-name>
 param([string]$Name)
 $e = [char]27

@@ -9,6 +9,7 @@
 
 MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 . "$MYTERM_HOME/core/lib.sh"
+case "${1:-}" in --*) ;; *) explain "archives (.zip, .tar.gz, .7z...) are many files packed into one. this unpacks them, you don't need to remember the right command for each type." ;; esac
 f="${1:-}"; [ -n "$f" ] || usage 1
 [ -f "$f" ] || die "'$f' isn't a file."
 out="${2:-.}"; mkdir -p "$out"

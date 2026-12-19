@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#? pastefile - save what's in your clipboard into a file
+#?
+#? usage:
+#?   pastefile script.py       clipboard -> script.py (asks before overwriting)
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+[ -n "${1:-}" ] || usage 1
+[ -e "$1" ] && ! ask "'$1' exists. overwrite it?" && exit 0
+clip_get >"$1" && ok "saved clipboard into $1"

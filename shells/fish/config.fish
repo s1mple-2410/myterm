@@ -27,13 +27,13 @@ set -gx VISUAL $EDITOR
 # no "welcome to fish" message, we have our own
 set -g fish_greeting
 
-# colors from `setstyle` (desktop terminals; termux handles its own)
+# colors from `theme` (desktop terminals; termux handles its own)
 if test -r $MYTERM_STATE/colors.osc; and not set -q TMUX
     cat $MYTERM_STATE/colors.osc
 end
 
 # welcome dashboard
-set -q MYTERM_NO_DASH; or $MYTERM_HOME/bin/dash --startup
+set -q MYTERM_NO_DASH; or $MYTERM_HOME/bin/welcome --startup
 
 # grey suggestions + theme-following colors
 set -g fish_color_autosuggestion brblack
@@ -49,10 +49,17 @@ bind \e\e 'fish_commandline_prepend sudo'
 bind \em 'myterm menu </dev/tty; commandline -f repaint'
 
 # smart tools, only if installed
-command -q zoxide; and zoxide init fish --cmd cd | source
+if command -q zoxide
+    zoxide init fish --cmd cd 2>/dev/null | source; or zoxide init fish | source
+end
 command -q atuin; and atuin init fish --disable-up-arrow | source
 if command -q fzf
-    fzf --fish 2>/dev/null | source
+    if fzf --fish >/dev/null 2>&1
+        fzf --fish | source
+    else if test -r /usr/share/doc/fzf/examples/key-bindings.fish
+        # older fzf (debian 12, raspberry pi os)
+        source /usr/share/doc/fzf/examples/key-bindings.fish; and fzf_key_bindings
+    end
     set -gx FZF_DEFAULT_OPTS "--layout=reverse --border=rounded --info=inline --color=fg:7,hl:4,fg+:15,bg+:8,hl+:4,prompt:4,pointer:4,marker:2,border:8"
 end
 

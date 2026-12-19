@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#? gitsetup - turn on sensible git settings (shows them and asks first)
+#?
+#? usage:
+#?   gitsetup
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+want git
+settings='push.autoSetupRemote true
+pull.rebase true
+rebase.autoStash true
+merge.conflictStyle zdiff3
+init.defaultBranch main
+fetch.prune true
+diff.algorithm histogram
+core.preloadindex true'
+say "these go into your global git config:"
+printf '%s\n' "$settings" | sed 's/^/    /'
+ask "apply them?" y ! || exit 0
+printf '%s\n' "$settings" | while read -r k v; do git config --global "$k" "$v"; done
+ok "git is set up."

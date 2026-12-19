@@ -53,10 +53,9 @@ _has fdfind && ! _has fd && alias fd='fdfind'
 
 # processes and network
 alias psg='ps aux | grep -i'
-alias myip='reveal'
 alias ports='command ss -tulpn 2>/dev/null || command netstat -tulpn'
 _has fastfetch && alias neofetch='fastfetch'
-alias ft='ftext'
+alias ft='search'
 
 # android / termux shortcuts
 if [ -d /data/data/com.termux ]; then
@@ -79,7 +78,7 @@ _has lazygit && alias lg='lazygit'
 # handy extras
 alias x='extract'
 alias bk='backup'
-alias serve='host'
+alias serve='share'
 alias ff='fastfetch'
 alias path='echo "$PATH" | tr ":" "\n"'
 alias dfh='df -h'
@@ -113,3 +112,33 @@ _myterm_autols() {
 if [ -n "$ZSH_VERSION" ]; then
   autoload -Uz add-zsh-hook && add-zsh-hook chpwd _myterm_autols
 fi
+
+# old names from the first version still work (if a real tool has that name, the real one wins)
+alias amv='settings'
+alias beam='webterm'
+alias copyclip='copyfile'
+(( $+commands[dash] )) || alias dash='welcome'
+(( $+commands[duf] )) || alias duf='disk'
+alias findbig='bigfiles'
+alias fkill='killapp'
+alias freplace='replace'
+alias ftext='search'
+alias gfix='gitsetup'
+(( $+commands[host] )) || alias host='share'
+alias kawai='art'
+alias ninja='tools'
+alias peek='files'
+alias rep='pastefile'
+alias reveal='myip'
+alias runclip='runcopied'
+alias scrub='cleanup'
+alias setbg='wallpaper'
+alias setlook='font'
+alias setname='myname'
+alias setprompt='style'
+alias setrepo='mirror'
+alias setstyle='theme'
+alias snatch='getapk'
+alias tssh='sshserver'
+alias up='upgrade'
+alias warp='phone'

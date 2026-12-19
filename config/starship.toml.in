@@ -5,7 +5,7 @@
 # the {{THINGS}} below are filled in from ~/.config/myterm/prompt.conf
 #
 # colors are plain terminal color names (blue, bright-black...) on purpose,
-# so `setstyle` recolors the prompt too.
+# so `theme` recolors the prompt too.
 #
 # want your own tweaks? put a full starship config at
 # ~/.config/myterm/starship.user.toml and it will be used instead.

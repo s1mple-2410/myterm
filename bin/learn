@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+#? learn - short, easy guides for the stuff nobody explains: npm, git, docker, ssh, hosting...
+#?
+#? usage:
+#?   learn            pick a guide from the list (preview on the side)
+#?   learn <topic>    open one right away (example: learn npm)
+#?   learn list       print the topics
+#?
+#? the guides are plain text files in assets/learn/. you can add your own
+#? in ~/.config/myterm/learn/ (same format: line 1 is "# topic - what it is").
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+
+dirs="$MYTERM_HOME/assets/learn $MYTERM_STATE/learn"
+
+topics() {
+  local d f
+  for d in $dirs; do
+    [ -d "$d" ] || continue
+    for f in "$d"/*.md; do
+      [ -f "$f" ] || continue
+      printf '%s\t%s\n' "$(basename "$f" .md)" "$(head -1 "$f" | sed 's/^# *//; s/^[^ ]* - //')"
+    done
+  done
+}
+
+file_of() {
+  local d
+  for d in $dirs; do [ -f "$d/$1.md" ] && { echo "$d/$1.md"; return; }; done
+}
+
+# best way we have to show markdown: glow > bat > less > cat
+show() {
+  if has glow; then glow -p -w "$(( $(cols) > 100 ? 100 : $(cols) - 2 ))" "$1"
+  elif has bat; then bat --style=plain --paging=always -l md "$1"
+  elif has batcat; then batcat --style=plain --paging=always -l md "$1"
+  elif [ -t 1 ] && has less; then less -R "$1"
+  else cat "$1"; fi
+}
+
+case "${1:-}" in
+  list) topics | awk -F'\t' '{printf "  %-11s %s\n", $1, $2}'; exit 0 ;;
+  "")
+    viewer="cat"
+    has bat && viewer="bat --style=plain --color=always -l md"
+    has batcat && viewer="batcat --style=plain --color=always -l md"
+    sel=$(topics | awk -F'\t' '{printf "%-11s %s\n", $1, $2}' | pick --prompt="learn > " \
+      --header="enter = read it   esc = close" \
+      --preview="f=\$(ls '$MYTERM_HOME/assets/learn/'{1}.md '$MYTERM_STATE/learn/'{1}.md 2>/dev/null | head -1); $viewer \"\$f\"" \
+      --preview-window="$(preview_pos)") || exit 0
+    t=$(printf '%s' "$sel" | awk '{print $1}') ;;
+  *)
+    t="$1"
+    if [ -z "$(file_of "$t")" ]; then
+      # let "learn dock" find docker
+      t=$(topics | cut -f1 | grep -i "^$1" | head -1)
+      [ -n "$t" ] || die "no guide called '$1'. see: learn list"
+    fi ;;
+esac
+
+show "$(file_of "$t")"

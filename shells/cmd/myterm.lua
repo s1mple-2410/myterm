@@ -4,7 +4,7 @@
 -- tab completion with a menu. on top of that we add:
 --   * the same starship prompt as everywhere else
 --   * the same short aliases (doskey macros, see aliases.doskey)
---   * `myterm`, `setstyle`, `dash` and the other commands, which run through powershell
+--   * `myterm`, `theme`, `welcome` and the other commands, which run through powershell
 --
 -- installed with:  clink installscripts %USERPROFILE%\.myterm\shells\cmd
 
@@ -13,7 +13,7 @@ local state = os.getenv("USERPROFILE") .. "\\.config\\myterm"
 os.setenv("MYTERM_HOME", home)
 os.setenv("MYTERM_STATE", state)
 
--- our command shims (myterm.cmd, setstyle.cmd, ...) live here. only for this window,
+-- our command shims (myterm.cmd, theme.cmd, ...) live here. only for this window,
 -- we don't touch your permanent PATH.
 os.setenv("PATH", home .. "\\shells\\cmd\\bin;" .. (os.getenv("PATH") or ""))
 

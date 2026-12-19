@@ -1,0 +1,194 @@
+# config/tools.txt - every tool `tools` can install. one per line:
+#
+#   name | group | what it does | try it | linux/mac/termux | windows | check | sign in
+#
+# linux/mac/termux (space separated, first match wins):
+#   empty          the package has the same name as the tool
+#   apt:x          use package x with apt (same for pkg: brew: dnf: pacman: zypper: apk:)
+#                  x can be a+b for two packages, "-" for "not on this one",
+#                  or sh:<url> to use the tool's official install script there
+#   pip:x npm:x    install with pip(x) / npm
+#   sh:<url>       official install script (we always ask before running it)
+#   fn:x           special installer inside bin/tools
+#   gh:owner/repo/file   download that file from the project's latest github release
+#                  ({arch} becomes amd64 or arm64) and put the program in ~/.local/bin
+#   link:<url>     too big to install for you, we just show the link
+#   note:<text>    can't be installed automatically, we just say why
+#   termux mac linux   only show it there ("linux" = a real linux desktop, not termux or wsl)
+#   -              not available outside windows
+# windows: a winget id, or scoop:x, npm:x, pip:x, fn:x, "-" = not on windows
+# check: the command that shows it's installed (a,b = either one). "-" = can't tell
+# sign in: the command to log in to the service. after installing we offer to run it
+#          (always your choice). `tools login` shows them again later.
+#
+# want to add a tool? add a line. both the bash and the powershell version read this file.
+
+# --- git & code -----------------------------------------------------------------
+git|git|save versions of your code, share it|git clone <url>||Git.Git|
+gh|git|github from the terminal (repos, PRs, issues)|gh auth login||GitHub.cli||gh auth login
+lazygit|git|git with a friendly screen. no commands to remember|lazygit|apt:sh:https://raw.githubusercontent.com/jesseduffield/lazygit/master/scripts/install_update_linux.sh dnf:sh:https://raw.githubusercontent.com/jesseduffield/lazygit/master/scripts/install_update_linux.sh|JesseDuffield.lazygit|
+delta|git|nice side-by-side colored git diffs|git -c core.pager=delta diff|pkg:git-delta apt:git-delta dnf:git-delta brew:git-delta pacman:git-delta zypper:git-delta apk:delta|dandavison.delta|
+gitleaks|git|check your code for leaked passwords and keys|gitleaks detect||Gitleaks.Gitleaks|
+
+# --- editors --------------------------------------------------------------------
+micro|editor|easy editor. ctrl+s saves, ctrl+q quits, like normal apps|micro notes.txt||zyedidia.micro|
+neovim|editor|powerful editor (vim, but modern)|nvim file.txt||Neovim.Neovim|nvim
+lazyvim|editor|turns neovim into a full IDE in one step|nvim (the first start installs everything)|fn:lazyvim|fn:lazyvim|-
+helix|editor|modern editor that works well with zero setup|hx file.txt|apt:- |Helix.Helix|hx
+
+# --- languages & package managers -----------------------------------------------
+python|lang|python 3 + pip|python3 -m venv .venv|apt:python3+python3-pip+python3-venv dnf:python3+python3-pip apk:python3+py3-pip|Python.Python.3.13|python3,python
+nodejs|lang|javascript outside the browser. comes with npm|node -v; npm -v|pkg:nodejs-lts apt:nodejs+npm brew:node pacman:nodejs+npm apk:nodejs+npm|OpenJS.NodeJS.LTS|node
+pnpm|lang|faster npm that saves disk space|pnpm install|npm:pnpm|pnpm.pnpm|
+bun|lang|super fast javascript runtime + package manager|bun init|pkg:- brew:oven-sh/bun/bun sh:https://bun.sh/install|Oven-sh.Bun|
+deno|lang|javascript/typescript runtime, secure by default|deno run main.ts|apt:sh:https://deno.land/install.sh dnf:sh:https://deno.land/install.sh|DenoLand.Deno|
+uv|lang|very fast python installer and project manager|uv init app; uv add requests|apt:sh:https://astral.sh/uv/install.sh dnf:sh:https://astral.sh/uv/install.sh zypper:sh:https://astral.sh/uv/install.sh|astral-sh.uv|
+go|lang|the go language|go mod init app|pkg:golang apt:golang dnf:golang brew:go|GoLang.Go|
+rust|lang|the rust language (cargo + rustup)|cargo new hello|pkg:rust apk:rust+cargo sh:https://sh.rustup.rs|Rustlang.Rustup|cargo
+mise|lang|switch node/python/go versions per project|mise use node@22|pkg:- brew:mise pacman:mise sh:https://mise.run|jdx.mise|
+php|lang|the php language|php -S localhost:8000||PHP.PHP.8.4|
+ruby|lang|the ruby language|ruby -v||RubyInstallerTeam.Ruby.3.3|
+clang|lang|c and c++ compiler|clang hello.c -o hello|apt:clang+make dnf:clang+make brew:llvm|LLVM.LLVM|clang
+just|lang|save project commands in a justfile, run them with "just name"|just --list|apt:- |Casey.Just|
+watchexec|lang|re-run a command every time you save a file|watchexec -e py python app.py|apt:- dnf:- |watchexec.watchexec|
+
+# --- files ----------------------------------------------------------------------
+yazi|files|fast file manager with image previews|yazi|apt:- dnf:- |sxyazi.yazi|
+broot|files|see a big folder as a tree and jump anywhere|broot|apt:- |Dystroy.broot|
+eza|files|ls with icons and colors|eza -l --icons||eza-community.eza|
+fd|files|find files by name. easier than find|fd invoice|apt:fd-find dnf:fd-find|sharkdp.fd|fd,fdfind
+dust|files|see what's taking space, as a tree|dust|pkg:dust apt:- dnf:- brew:dust pacman:dust|bootandy.dust|
+ncdu|files|clean up disk space with a simple screen|ncdu|apt:ncdu|-|
+croc|files|send a file to any computer with a short code|croc send photo.jpg||schollz.croc|
+rclone|files|sync with google drive, onedrive, dropbox, s3...|rclone config||Rclone.Rclone||rclone config
+syncthing|files|keep folders in sync between your devices, no cloud|syncthing|pkg:- |Syncthing.Syncthing|
+aria2|files|fast downloads that resume if they break|aria2c <url>||aria2.aria2|aria2c
+trash-cli|files|delete to the trash instead of forever|trash old.txt|pip:trash-cli|-|trash
+everything|files|find any file on windows instantly|everything|-|voidtools.Everything|-
+7zip|files|open and make zip, 7z, rar|7z x file.7z|pkg:p7zip apt:p7zip-full dnf:p7zip brew:p7zip pacman:7zip|7zip.7zip|7z
+
+# --- text & data ----------------------------------------------------------------
+ripgrep|text|search text in files, very fast|rg "todo"||BurntSushi.ripgrep.MSVC|rg
+bat|text|cat with colors and line numbers|bat file.py||sharkdp.bat|bat,batcat
+glow|text|read markdown files nicely|glow README.md|apt:- dnf:- |charmbracelet.glow|
+tldr|text|short real examples for any command|tldr tar|pkg:tealdeer apt:tealdeer dnf:tealdeer brew:tealdeer pacman:tealdeer apk:tealdeer|dbrgn.tealdeer|tldr
+sd|text|find & replace in files, simpler than sed|sd old new file.txt|apt:- |chmln.sd|
+jq|data|read and filter json|jq . data.json||jqlang.jq|
+yq|data|like jq, but for yaml|yq . config.yaml|pacman:go-yq apt:- |MikeFarah.yq|
+visidata|data|open csv/excel/json like a spreadsheet in the terminal|vd data.csv|pip:visidata|pip:visidata|vd
+sqlite|data|a whole database in one file|sqlite3 my.db|apt:sqlite3 dnf:sqlite brew:sqlite|SQLite.SQLite|sqlite3
+harlequin|data|sql editor in the terminal (sqlite, duckdb, postgres)|harlequin my.db|pip:harlequin|pip:harlequin|
+pgcli|data|postgres client with autocomplete|pgcli postgres://user@host/db|pip:pgcli|pip:pgcli|
+
+# --- web & hosting --------------------------------------------------------------
+caddy|web|web server with automatic https|caddy file-server --browse||CaddyServer.Caddy|
+cloudflared|web|put a local site on the internet. free, no port forwarding|cloudflared tunnel --url localhost:8080|apt:- dnf:- |Cloudflare.cloudflared||cloudflared tunnel login
+miniserve|web|share a folder as a web page, uploads too|miniserve . --upload-files|apt:- dnf:- |svenstaro.miniserve|
+tailscale|web|private network between all your devices|tailscale up|pkg:- brew:tailscale sh:https://tailscale.com/install.sh|Tailscale.Tailscale||tailscale up
+pm2|web|keep node apps running, restart them if they crash|pm2 start app.js|npm:pm2|npm:pm2|
+vercel|web|deploy websites to vercel|vercel|npm:vercel|npm:vercel||vercel login
+netlify|web|deploy websites to netlify|netlify deploy|npm:netlify-cli|npm:netlify-cli||netlify login
+wrangler|web|deploy to cloudflare pages and workers|wrangler deploy|npm:wrangler|npm:wrangler||wrangler login
+httpie|web|test APIs with simple readable requests|http GET httpbin.org/get|pip:httpie|pip:httpie|http
+xh|web|send http requests, fast (like httpie)|xh httpbin.org/get|apt:- dnf:- |ducaale.xh|
+
+# --- docker & cloud -------------------------------------------------------------
+docker|cloud|run apps in containers|docker run hello-world|pkg:- apt:docker.io dnf:moby-engine brew:docker|Docker.DockerDesktop||docker login
+lazydocker|cloud|docker with a friendly screen|lazydocker|pkg:- apt:sh:https://raw.githubusercontent.com/jesseduffield/lazydocker/master/scripts/install_update_linux.sh dnf:sh:https://raw.githubusercontent.com/jesseduffield/lazydocker/master/scripts/install_update_linux.sh|JesseDuffield.Lazydocker|
+dive|cloud|look inside a docker image, layer by layer|dive nginx|pkg:- apt:- dnf:- |wagoodman.dive|
+kubectl|cloud|control kubernetes clusters|kubectl get pods|brew:kubernetes-cli apt:- dnf:- |Kubernetes.kubectl|
+k9s|cloud|kubernetes with a friendly screen|k9s|apt:- dnf:- |Derailed.k9s|
+awscli|cloud|amazon web services from the terminal|aws configure|pkg:aws-cli pacman:aws-cli brew:awscli|Amazon.AWSCLI|aws|aws configure
+opentofu|cloud|create servers from code (free terraform)|tofu init|apt:- dnf:- |OpenTofu.Tofu|tofu
+
+# --- network --------------------------------------------------------------------
+nmap|net|see what's open on YOUR own network|nmap 192.168.1.0/24||Insecure.Nmap|
+gping|net|ping with a live graph|gping google.com|apt:- dnf:- |orf.gping|
+trippy|net|traceroute and ping in one live screen|trip google.com|apt:- dnf:- |FujiApple.Trippy|trip
+doggo|net|easy dns lookups with colors|doggo example.com|apt:- dnf:- pacman:- |MrKaran.Doggo|
+speedtest|net|test your internet speed|speedtest-cli|pip:speedtest-cli|pip:speedtest-cli|speedtest-cli
+mosh|net|ssh that survives bad wifi and sleep|mosh user@server||-|
+tmate|net|share your terminal with a friend over the internet|tmate||-|
+
+# --- system ---------------------------------------------------------------------
+btop|system|beautiful system monitor|btop||aristocratos.btop4win|btop,btop4win
+htop|system|simple system monitor|htop||-|
+fastfetch|system|system info with a logo|fastfetch||Fastfetch-cli.Fastfetch|
+tmux|system|split the screen, keep things running after you close the window|tmux||-|
+zellij|system|like tmux, but shows the keys on screen|zellij|apt:- dnf:- |-|
+procs|system|a readable list of running programs|procs|apt:- |dalance.procs|
+hyperfine|system|time a command properly (benchmark)|hyperfine 'sleep 0.3'||sharkdp.hyperfine|
+topgrade|system|update everything at once: system, apps, tools|topgrade|pkg:- apt:- dnf:- pip:topgrade|topgrade-rs.topgrade|
+proot-distro|system|run ubuntu, debian or arch inside termux|proot-distro install ubuntu|termux|-|
+powertoys|system|windows extras: run box, color picker, fancyzones...|-|-|Microsoft.PowerToys|-
+
+# --- media ----------------------------------------------------------------------
+ffmpeg|media|convert any video or audio|ffmpeg -i in.mov out.mp4||Gyan.FFmpeg|
+yt-dlp|media|download videos (for things you're allowed to save)|yt-dlp <url>|pip:yt-dlp|yt-dlp.yt-dlp|
+imagemagick|media|resize and convert images|magick in.png -resize 50% out.png||ImageMagick.ImageMagick|magick,convert
+chafa|media|show pictures right in the terminal|chafa photo.jpg||hpjansson.Chafa|
+
+# --- security -------------------------------------------------------------------
+age|security|simple, modern file encryption|age -p secret.txt > secret.age||FiloSottile.age|
+trivy|security|scan projects and images for known security holes|trivy fs .|pkg:- apt:- dnf:- |AquaSecurity.Trivy|
+apktool|security|unpack and rebuild android apps|apktool d app.apk|termux|-|
+sqlmap|security|test YOUR own sites for sql injection|sqlmap -u <url>|pip:sqlmap|pip:sqlmap|
+sherlock|security|find where a username is used|sherlock someuser|pip:sherlock-project|pip:sherlock-project|
+metasploit|security|pentest framework|msfconsole|note:not in the normal repos anymore. see docs.metasploit.com for the official install.|-|msfconsole
+
+# --- ai -------------------------------------------------------------------------
+ollama|ai|run AI models on your own computer, offline|ollama run llama3.2|pkg:ollama brew:ollama sh:https://ollama.com/install.sh|Ollama.Ollama|
+
+# --- ai coding tools ------------------------------------------------------------
+claude-code|ai|claude, an AI that codes with you in the terminal|claude|npm:@anthropic-ai/claude-code|npm:@anthropic-ai/claude-code|claude|claude
+gemini-cli|ai|google gemini, an AI that codes with you in the terminal|gemini|npm:@google/gemini-cli|npm:@google/gemini-cli|gemini|gemini
+codex|ai|openai codex, an AI that codes with you in the terminal|codex|npm:@openai/codex|npm:@openai/codex|codex|codex login
+copilot-cli|ai|github copilot in the terminal|copilot|npm:@github/copilot|npm:@github/copilot|copilot|copilot
+opencode|ai|open source AI coding agent, works with many models|opencode|npm:opencode-ai|npm:opencode-ai|opencode|opencode auth login
+aider|ai|AI pair programmer that edits files in your git repo|aider|pip:aider-chat|pip:aider-chat|aider
+llm|ai|ask AI models anything right from the command line|llm "explain tar -xzf"|pip:llm|pip:llm|llm|llm keys set openai
+
+# --- backends & databases --------------------------------------------------------
+supabase|cloud|supabase: postgres database, login, storage, all in one|supabase init|brew:supabase/tap/supabase gh:supabase/cli/supabase_linux_{arch}.tar.gz|fn:supabase|supabase|supabase login
+firebase|cloud|google firebase: hosting, database, login|firebase init|npm:firebase-tools|npm:firebase-tools|firebase|firebase login
+mongosh|data|mongodb shell: talk to any mongodb database|mongosh "mongodb+srv://..."|npm:mongosh|MongoDB.Shell|mongosh
+atlas|cloud|mongodb atlas (cloud databases) from the terminal|atlas setup|brew:mongodb-atlas-cli pkg:- apt:- dnf:- pacman:- zypper:- apk:- |MongoDB.MongoDBAtlasCLI|atlas|atlas auth login
+neonctl|cloud|neon: free serverless postgres databases|neonctl projects list|npm:neonctl|npm:neonctl|neonctl,neon|neonctl auth
+railway|cloud|deploy apps and databases to railway|railway up|npm:@railway/cli|npm:@railway/cli|railway|railway login
+flyctl|cloud|deploy apps close to your users (fly.io)|fly launch|pkg:- brew:flyctl sh:https://fly.io/install.sh|Fly-io.flyctl|fly,flyctl|fly auth login
+doctl|cloud|digitalocean servers and apps from the terminal|doctl compute droplet list|brew:doctl pacman:doctl pkg:- apt:- dnf:- zypper:- apk:- |DigitalOcean.Doctl|doctl|doctl auth init
+stripe|web|test stripe payments and webhooks on your computer|stripe listen --forward-to localhost:3000|brew:stripe/stripe-cli/stripe pkg:- apt:- dnf:- pacman:- zypper:- apk:- |Stripe.StripeCli|stripe|stripe login
+
+# --- fun ------------------------------------------------------------------------
+cmatrix|fun|matrix rain|cmatrix||-|
+figlet|fun|big ascii text|figlet hello||-|
+sl|fun|a train drives by (for when you type sl instead of ls)|sl||-|
+cowsay|fun|a cow says your message|cowsay hi||-|
+
+# --- desktop (whole-screen setups and window managers) --------------------------
+glazewm|desktop|tiling windows for windows (i3-like)|alt+enter opens a terminal|-|glzr-io.glazewm|-
+komorebi|desktop|tiling windows for windows (pair it with whkd)|komorebic start|-|LGUG2Z.komorebi|komorebic
+whkd|desktop|hotkeys for komorebi|-|-|LGUG2Z.whkd|
+yasb|desktop|custom status bar for windows|-|-|AmN.yasb|-
+winutil|desktop|chris titus toolbox: apps, tweaks, updates|-|-|fn:winutil|-
+aerospace|desktop|tiling windows for macos (i3-like)|aerospace list-windows --all|fn:aerospace mac|-|
+linutil|desktop|chris titus toolbox: apps, tweaks, setups|linutil|fn:linutil linux|-|
+omarchy|desktop|full arch + hyprland desktop, by DHH|see the link|link:https://github.com/basecamp/omarchy linux|-|-
+hyde|desktop|hyprland desktop, lots of themes|see the link|link:https://github.com/HyDE-Project/HyDE linux|-|-
+ml4w|desktop|hyprland desktop with a settings app|see the link|link:https://github.com/mylinuxforwork/dotfiles linux|-|-
+end4-dots|desktop|material-style hyprland desktop|see the link|link:https://github.com/end-4/dots-hyprland linux|-|-
+jakoolit|desktop|hyprland with installers for many distros|see the link|link:https://github.com/JaKooLit/Hyprland-Dots linux|-|-
+caelestia|desktop|lighter modern hyprland desktop|see the link|link:https://github.com/caelestia-dots/shell linux|-|-
+noctalia|desktop|all-in-one wayland desktop shell|see the link|link:https://github.com/noctalia-dev/noctalia linux|-|-
+gh0stzk|desktop|fast bspwm (x11) desktop, 18 themes|see the link|link:https://github.com/gh0stzk/dotfiles linux|-|-
+
+# --- raspberry pi (only shown on a pi) ------------------------------------------
+pi-apps|pi|app store for the pi with 200+ apps, one click each|pi-apps|sh:https://raw.githubusercontent.com/Botspot/pi-apps/master/install pi|-|-
+rpi-connect|pi|use your pi from a browser anywhere (official, free)|rpi-connect on|apt:rpi-connect-lite pi|-|rpi-connect|rpi-connect signin
+pihole|pi|block ads for every device on your home wifi|pihole status|sh:https://install.pi-hole.net pi|-|pihole
+gpiozero|pi|control leds, buttons and sensors from python|python3 -c "from gpiozero import LED"|apt:python3-gpiozero pi|-|-
+picamera|pi|take photos and videos with the pi camera|rpicam-still -o photo.jpg|apt:rpicam-apps pi|-|rpicam-still
+log2ram|pi|saves your sd card by keeping logs in memory|systemctl status log2ram|link:https://github.com/azlux/log2ram pi|-|-
+
+# --- android --------------------------------------------------------------------
+termux-api|android|control the phone: battery, clipboard, camera, sms...|termux-battery-status|termux|-|termux-battery-status

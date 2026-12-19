@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+#? font - change the terminal font (nerd fonts, so icons show up)
+#?
+#? usage:
+#?   font          pick a font from a list
+#?   font Meslo    install that one straight away
+#?
+#?   font size 13  change just the size
+#?
+#? termux: the font is applied right away.
+#? desktop: the font is installed for you, then set in the terminal apps it
+#?          knows: kitty, ghostty, foot, alacritty, gnome terminal, ptyxis,
+#?          xfce terminal, lxterminal (raspberry pi), macos terminal.
+#?          the old config is saved next to it as *.myterm-bak first.
+#?          other apps: it tells you the exact font name to pick.
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+
+if is_termux; then
+  exec bash "$MYTERM_HOME/vendor/termux-nf" "$@"
+fi
+
+# --- putting the font into terminal apps -------------------------------------
+# family name inside each zip (the "Mono" one keeps icons one cell wide)
+family_of() {
+  local f
+  f=$(fc-list : family 2>/dev/null | tr ',' '\n' | grep -i "Nerd Font Mono" | grep -i "^$(printf '%s' "$1" | cut -c1-5)" | sort | head -1)
+  [ -n "$f" ] && { echo "$f"; return; }
+  case "$1" in
+    Meslo) echo "MesloLGS Nerd Font Mono" ;; CascadiaCode) echo "CaskaydiaCove Nerd Font Mono" ;;
+    SourceCodePro) echo "SauceCodePro Nerd Font Mono" ;; *) echo "$1 Nerd Font Mono" ;;
+  esac
+}
+
+backup_once() { [ -f "$1" ] && [ ! -f "$1.myterm-bak" ] && cp "$1" "$1.myterm-bak"; }
+
+# set_key <file> <key> <separator> <value>: replace the line, or add it
+set_key() {
+  local file="$1" key="$2" sep="$3" val="$4"
+  mkdir -p "$(dirname "$file")"; backup_once "$file"; touch "$file"
+  if grep -qE "^[[:space:]]*$key[[:space:]]*$(printf '%s' "$sep" | tr -d ' ')" "$file"; then
+    sed -i.tmp -E "s|^[[:space:]]*$key[[:space:]]*$(printf '%s' "$sep" | tr -d ' ').*|$key$sep$val|" "$file" && rm -f "$file.tmp"
+  else printf '%s%s%s\n' "$key" "$sep" "$val" >> "$file"; fi
+}
+
+apply_font() {
+  local fam="$1" size="$2" done_in="" cfg="${XDG_CONFIG_HOME:-$HOME/.config}" p
+  if has kitty || [ -d "$cfg/kitty" ]; then
+    set_key "$cfg/kitty/kitty.conf" font_family " " "$fam"; set_key "$cfg/kitty/kitty.conf" font_size " " "$size"
+    pkill -USR1 -x kitty 2>/dev/null; done_in="$done_in kitty"
+  fi
+  if has ghostty || [ -d "$cfg/ghostty" ]; then
+    set_key "$cfg/ghostty/config" font-family " = " "$fam"; set_key "$cfg/ghostty/config" font-size " = " "$size"; done_in="$done_in ghostty"
+  fi
+  if has foot; then set_key "$cfg/foot/foot.ini" font "=" "$fam:size=$size"; done_in="$done_in foot"; fi
+  if has alacritty; then
+    # only write a fresh file. an existing alacritty.toml is yours, we don't rewrite toml by hand.
+    if [ ! -f "$cfg/alacritty/alacritty.toml" ]; then
+      mkdir -p "$cfg/alacritty"
+      printf '[font]\nsize = %s\n\n[font.normal]\nfamily = "%s"\n' "$size" "$fam" > "$cfg/alacritty/alacritty.toml"
+      done_in="$done_in alacritty"
+    else say "alacritty: put family = \"$fam\" under [font.normal] in $cfg/alacritty/alacritty.toml"; fi
+  fi
+  if has gsettings; then
+    p=$(gsettings get org.gnome.Terminal.ProfilesList default 2>/dev/null | tr -d "'")
+    if [ -n "$p" ]; then
+      gsettings set "org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:$p/" use-system-font false 2>/dev/null
+      gsettings set "org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:$p/" font "$fam $size" 2>/dev/null && done_in="$done_in gnome-terminal"
+    fi
+    if gsettings list-keys org.gnome.Ptyxis >/dev/null 2>&1; then
+      gsettings set org.gnome.Ptyxis use-system-font false 2>/dev/null
+      gsettings set org.gnome.Ptyxis font-name "$fam $size" 2>/dev/null && done_in="$done_in ptyxis"
+    fi
+  fi
+  if has xfconf-query && has xfce4-terminal; then
+    xfconf-query -c xfce4-terminal -p /font-use-system -n -t bool -s false 2>/dev/null
+    xfconf-query -c xfce4-terminal -p /font-name -n -t string -s "$fam $size" 2>/dev/null && done_in="$done_in xfce-terminal"
+  fi
+  if has lxterminal || [ -f "$cfg/lxterminal/lxterminal.conf" ]; then
+    set_key "$cfg/lxterminal/lxterminal.conf" fontname "=" "$fam $size"; done_in="$done_in lxterminal"
+  fi
+  if is_mac; then
+    osascript -e "tell application \"Terminal\" to set font name of default settings to \"$fam\"" \
+      -e "tell application \"Terminal\" to set font size of default settings to $size" >/dev/null 2>&1 && done_in="$done_in terminal.app"
+  fi
+  printf '%s\n' "$1|$size" > "$MYTERM_STATE/font"
+  if [ -n "$done_in" ]; then ok "font set in:$done_in. open a new window to see it."
+  else say "pick '$fam' in your terminal's settings."; fi
+  say "using ssh? the font is set on the computer you type on, not the server."
+}
+
+FONTS="Meslo JetBrainsMono FiraCode CascadiaCode Hack Iosevka UbuntuMono SourceCodePro"
+font="${1:-}"
+if [ "$font" = size ]; then
+  [ -n "${2:-}" ] || die "usage: font size 13"
+  saved=$(cut -d'|' -f1 "$MYTERM_STATE/font" 2>/dev/null)
+  [ -n "$saved" ] || die "pick a font first: font"
+  apply_font "$saved" "$2"; exit
+fi
+[ -n "$font" ] || font=$(printf '%s\n' $FONTS | pick --prompt="font > " --header="all of these are nerd fonts") || exit 0
+[ -n "$font" ] || exit 0
+
+want curl; want unzip
+if is_mac; then dest="$HOME/Library/Fonts"; else dest="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/NerdFonts"; fi
+mkdir -p "$dest"
+tmp=$(mktemp -d)
+say "downloading $font nerd font..."
+curl -fL --progress-bar -o "$tmp/f.zip" "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$font.zip" \
+  || { rm -rf "$tmp"; die "download failed. check the name (try one from the list) and your internet."; }
+unzip -oq "$tmp/f.zip" -d "$tmp/f"
+find "$tmp/f" \( -name '*.ttf' -o -name '*.otf' \) ! -name '*Propo*' -exec cp {} "$dest/" \;
+rm -rf "$tmp"
+has fc-cache && fc-cache -f "$dest" >/dev/null 2>&1
+ok "installed $font nerd font into $dest"
+fam=$(family_of "$font")
+explain "a nerd font is a normal coding font with extra icons added (folders, git, os logos). the prompt and file lists use those icons."
+if ask "set it in your terminal apps now?" y; then apply_font "$fam" "$(cut -d'|' -f2 "$MYTERM_STATE/font" 2>/dev/null | grep . || echo 12)"
+else say "pick '$fam' in your terminal's settings."; fi

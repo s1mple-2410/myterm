@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#? copyfile - copy a file's text into your clipboard
+#?
+#? usage:
+#?   copyfile notes.txt
+#?   echo hi | copyfile      (works with pipes too)
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+if [ -n "${1:-}" ]; then [ -f "$1" ] || die "'$1' isn't a file."; clip_set <"$1"
+else clip_set; fi && ok "copied to clipboard."

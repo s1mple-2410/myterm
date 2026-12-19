@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#? sshserver - start or stop an ssh server so you can log in from another device
+#?
+#? usage:
+#?   sshserver start    start it and show how to connect
+#?   sshserver stop     stop it
+#?   sshserver status   is it running?
+#?
+#? termux: port 8022, asks you to set a password the first time.
+#? linux/mac: uses the system ssh service (needs sudo).
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+case "${1:-}" in --*) ;; *) explain "ssh lets you control this device from another computer, like a remote keyboard. keep your password strong and turn it off when you're done." ;; esac
+case "${1:-}" in
+  start)
+    if is_termux; then
+      want sshd openssh
+      [ -f "$MYTERM_STATE/ssh-password-set" ] || { say "set a password for ssh logins:"; passwd && touch "$MYTERM_STATE/ssh-password-set"; }
+      sshd && port=8022
+    elif is_mac; then
+      sudo systemsetup -setremotelogin on && port=22
+    else
+      sudo systemctl start ssh 2>/dev/null || sudo systemctl start sshd && port=22
+    fi
+    ok "ssh is on. from another device run:"
+    printf '    ssh -p %s %s@%s\n' "$port" "$(whoami)" "$(local_ip)" ;;
+  stop)
+    if is_termux; then pkill sshd && ok "ssh stopped." || say "it wasn't running."
+    elif is_mac; then sudo systemsetup -setremotelogin off
+    else sudo systemctl stop ssh 2>/dev/null || sudo systemctl stop sshd; ok "ssh stopped."
+    fi ;;
+  status) pgrep -x sshd >/dev/null && ok "running" || say "not running" ;;
+  *) usage 1 ;;
+esac

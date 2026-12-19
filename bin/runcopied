@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#? runcopied - run python code that's in your clipboard
+#?
+#? usage:
+#?   runcopied        shows the code first and asks before running it
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+py=python3; has python3 || py=python
+want "$py" python
+tmp=$(mktemp "${TMPDIR:-/tmp}/runcopied.XXXXXX.py")
+clip_get >"$tmp"
+[ -s "$tmp" ] || { rm -f "$tmp"; die "clipboard is empty."; }
+rule; cat "$tmp"; rule
+ask "run this?" y ! && "$py" "$tmp"
+rm -f "$tmp"

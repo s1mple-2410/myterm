@@ -1,5 +1,5 @@
 # core/prompt.sh - read/write your prompt style and rebuild the starship config.
-# used by: seticon, setframe, setpill, setprompt, myterm update, install.sh
+# used by: seticon, setframe, setpill, style, myterm update, install.sh
 #
 # your choices live in ~/.config/myterm/prompt.conf like this:
 #   ICON=❯

@@ -32,7 +32,25 @@ function script:Pick {
         --color='fg:7,bg:-1,hl:4,fg+:15,bg+:8,hl+:4,prompt:4,pointer:4,marker:2,border:8,header:8,info:8' @args
 }
 
-function script:Ask($q, $def = 'n') {
+# your level: beginner, pro or advanced (myterm level). same rules as linux:
+# pro/advanced skip the easy yes-by-default questions, risky ones always ask.
+function script:Level {
+    $l = if ($env:MYTERM_LEVEL) { $env:MYTERM_LEVEL } else { Get-Content (Join-Path $env:MYTERM_STATE 'level') -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    if ($l -in 'beginner', 'pro', 'advanced') { $l } else { 'beginner' }
+}
+function script:Explain($t) {
+    if ((Level) -ne 'beginner') { return }
+    $w = [Math]::Max(20, (Cols) - 4); $line = ''
+    foreach ($word in ($t -split ' ')) {
+        if (($line + ' ' + $word).Length -gt $w) { Write-Host "  | $line" -ForegroundColor DarkGray; $line = $word } else { $line = ($line + ' ' + $word).Trim() }
+    }
+    if ($line) { Write-Host "  | $line" -ForegroundColor DarkGray }
+}
+function script:Ask($q, $def = 'n', [switch]$Risky) {
+    if ($def -eq 'y' -and -not $Risky -and (Level) -ne 'beginner') {
+        if ((Level) -eq 'pro') { Write-Host "?? $q yes (auto)" -ForegroundColor DarkGray }
+        return $true
+    }
     $hint = if ($def -eq 'y') { '[Y/n]' } else { '[y/N]' }
     $r = Read-Host "?? $q $hint"
     if (-not $r) { $r = $def }
@@ -99,16 +117,16 @@ function global:setpill {
     if (-not $c) { return }
     PromptSet PILL_L $p[$c][0]; PromptSet PILL_R $p[$c][1]; PromptDone
 }
-function global:setprompt {
+function global:style {
     if ($args[0] -eq 'reset') { WriteUtf8 $PromptConf (PromptDefaults); PromptDone; return }
     switch ('icon', 'frame', 'pill', 'reset' | Pick --prompt='change > ') {
-        'icon' { seticon } 'frame' { setframe } 'pill' { setpill } 'reset' { setprompt reset }
+        'icon' { seticon } 'frame' { setframe } 'pill' { setpill } 'reset' { style reset }
     }
 }
-function global:setname { if (-not $args) { 'usage: setname <your name>'; return }; WriteUtf8 (Join-Path $env:MYTERM_STATE 'name') ($args -join ' '); Ok "hi $($args -join ' ')." }
+function global:myname { if (-not $args) { 'usage: myname <your name>'; return }; WriteUtf8 (Join-Path $env:MYTERM_STATE 'name') ($args -join ' '); Ok "hi $($args -join ' ')." }
 
 # ===========================================================================
-# colors: setstyle + windows terminal "fragment" (adds the MyTerm color
+# colors: theme + windows terminal "fragment" (adds the MyTerm color
 # scheme and font to windows terminal without touching your settings.json)
 # ===========================================================================
 function script:ThemeFile($name) {
@@ -137,9 +155,9 @@ function script:WriteFragment {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     WriteUtf8 (Join-Path $dir 'myterm.json') (@{ profiles = $profiles; schemes = @($scheme) } | ConvertTo-Json -Depth 5)
 }
-function global:setstyle {
+function global:theme {
     $a = $args[0]
-    if ($a -in '-h', '--help') { "setstyle [name] | list | reset - pick a color theme (360+)"; return }
+    if ($a -in '-h', '--help') { "theme [name] | list | reset - pick a color theme (360+)"; return }
     $all = @(foreach ($d in (Join-Path $env:MYTERM_STATE 'themes'), (Join-Path $env:MYTERM_HOME 'themes')) { if (Test-Path $d) { Get-ChildItem $d -Filter *.properties | ForEach-Object BaseName } }) | Select-Object -Unique
     if ($a -eq 'list') { return $all }
     if ($a -in 'reset', 'default') { $a = 'myterm' }
@@ -149,7 +167,7 @@ function global:setstyle {
         $a = $all | Pick --prompt='theme > ' --header='type to search, enter to apply' --preview="$ps -NoProfile -NoLogo -File `"$sw`" {}" "--preview-window=$(PreviewPos)"
         if (-not $a) { return }
     }
-    $f = ThemeFile $a; if (-not $f) { Warn "no theme called '$a'. try: setstyle list"; return }
+    $f = ThemeFile $a; if (-not $f) { Warn "no theme called '$a'. try: theme list"; return }
     $t = ThemeValues $f
     $osc = ''
     for ($i = 0; $i -lt 16; $i++) { $osc += "$ESC]4;$i;$($t["color$i"])$([char]7)" }
@@ -165,7 +183,7 @@ function global:setstyle {
 # ===========================================================================
 # font
 # ===========================================================================
-function global:setlook {
+function global:font {
     $fonts = 'Meslo', 'JetBrainsMono', 'FiraCode', 'CascadiaCode', 'Hack', 'Iosevka', 'UbuntuMono', 'SourceCodePro'
     $name = if ($args[0]) { $args[0] } else { $fonts | Pick --prompt='font > ' --header='all of these are nerd fonts' }
     if (-not $name) { return }
@@ -193,11 +211,11 @@ function global:setlook {
 }
 
 # ===========================================================================
-# dashboard (same idea as bin/dash: fits itself to the window)
+# dashboard (same idea as bin/welcome: fits itself to the window)
 # ===========================================================================
-function global:dash {
+function global:welcome {
     switch ($args[0]) {
-        'off' { New-Item -ItemType File -Force (Join-Path $env:MYTERM_STATE 'no-dash') | Out-Null; Ok "dashboard won't show on startup. 'dash on' brings it back."; return }
+        'off' { New-Item -ItemType File -Force (Join-Path $env:MYTERM_STATE 'no-dash') | Out-Null; Ok "dashboard won't show on startup. 'welcome on' brings it back."; return }
         'on' { Remove-Item (Join-Path $env:MYTERM_STATE 'no-dash') -ErrorAction SilentlyContinue; Ok 'dashboard is back on startup.'; return }
         '--startup' { if (Test-Path (Join-Path $env:MYTERM_STATE 'no-dash')) { return } }
     }
@@ -241,11 +259,11 @@ function global:dash {
         if ($layout -eq 'stack') { $art | ForEach-Object { [Console]::WriteLine("  $ESC[34m$_$ESC[0m") }; Write-Host '' }
         $info | ForEach-Object { [Console]::WriteLine('  ' + (InfoLine $_)) }
     }
-    $tips = @("'myterm' opens the menu (or press alt+m).", "'setstyle' changes all the colors.", "'kawai' swaps this ascii art.",
-        "'cd proj' jumps to a folder you visited before.", "'peek' browses files with a preview.", "'ninja' installs handy tools.",
-        "'dash off' hides this screen on startup.", 'ctrl+r searches your command history.', "'ftext word' finds text inside files.")
+    $tips = @("'myterm' opens the menu (or press alt+m).", "'theme' changes all the colors.", "'art' swaps this ascii art.",
+        "'cd proj' jumps to a folder you visited before.", "'files' browses files with a preview.", "'tools' installs handy tools.",
+        "'welcome off' hides this screen on startup.", 'ctrl+r searches your command history.', "'search word' finds text inside files.")
     Write-Host ''
-    Write-Host "  > tip: $($tips | Get-Random)" -ForegroundColor DarkGray
+    if ((Level) -ne 'advanced') { Write-Host "  > tip: $($tips | Get-Random)" -ForegroundColor DarkGray }
     # weekly update hint: git fetch runs hidden in the background, the next dashboard shows the result
     if ((Test-Path (Join-Path $env:MYTERM_HOME '.git')) -and -not (Test-Path (Join-Path $env:MYTERM_STATE 'no-update-check')) -and (Has git)) {
         if (Test-Path (Join-Path $env:MYTERM_STATE 'update-available')) { Write-Host "  > update available: run 'myterm update'" -ForegroundColor Yellow }
@@ -260,10 +278,10 @@ function global:dash {
     Write-Host ''
 }
 
-function global:kawai {
+function global:art {
     $mine = Join-Path $env:MYTERM_STATE 'ascii'; New-Item -ItemType Directory -Force $mine | Out-Null
     if ($args[0] -in '-a', '--add') {
-        if (-not $args[1]) { 'usage: kawai -a <name>'; return }
+        if (-not $args[1]) { 'usage: art -a <name>'; return }
         Say 'paste your art, then type a line with just END and press enter:'
         $lines = @(); while (($l = Read-Host) -ne 'END') { $lines += $l }
         WriteUtf8 (Join-Path $mine "$($args[1]).txt") ($lines -join "`n"); Ok "saved '$($args[1])'"; return
@@ -271,34 +289,34 @@ function global:kawai {
     $files = @(Get-ChildItem $mine, (Join-Path $env:MYTERM_HOME 'assets\ascii') -Filter *.txt -ErrorAction SilentlyContinue | ForEach-Object FullName)
     $cat = if (Has bat) { 'bat -pp --color=always {}' } else { 'type {}' }
     $sel = $files | Pick --prompt='art > ' --delimiter='\\' --with-nth=-1 "--preview=$cat" "--preview-window=$(PreviewPos)"
-    if ($sel) { Copy-Item $sel (Join-Path $env:MYTERM_STATE 'art.txt') -Force; Ok "art set to $([IO.Path]::GetFileNameWithoutExtension($sel))"; dash }
+    if ($sel) { Copy-Item $sel (Join-Path $env:MYTERM_STATE 'art.txt') -Force; Ok "art set to $([IO.Path]::GetFileNameWithoutExtension($sel))"; welcome }
 }
 
 # ===========================================================================
 # everyday commands
 # ===========================================================================
-function global:peek {
+function global:files {
     $viewer = if (Has bat) { 'bat --color=always --style=numbers {}' } else { 'type {}' }
     $list = if (Has fd) { fd --type f --max-depth 3 . $(if ($args[0]) { $args[0] } else { '.' }) } else { Get-ChildItem -Recurse -Depth 2 -File -Name }
-    $f = $list | Pick --prompt='peek > ' "--preview=$viewer" "--preview-window=$(PreviewPos)"
+    $f = $list | Pick --prompt='files > ' "--preview=$viewer" "--preview-window=$(PreviewPos)"
     if ($f) { if (Has bat) { bat --paging=always $f } else { Get-Content $f } }
 }
-function global:ftext {
-    if (-not $args[0]) { 'usage: ftext <text> [folder] - search text inside files'; return }
+function global:search {
+    if (-not $args[0]) { 'usage: search <text> [folder] - search text inside files'; return }
     if (-not (Has rg)) { Warn 'needs ripgrep: winget install BurntSushi.ripgrep.MSVC'; return }
     $sel = rg --line-number --column --color=always --smart-case $args[0] $(if ($args[1]) { $args[1] } else { '.' }) |
         Pick --ansi --delimiter=: --prompt='match > ' --preview='bat --color=always --style=numbers --highlight-line {2} {1}' "--preview-window=$(PreviewPos),+{2}/2"
     if ($sel) { $p = $sel -split ':'; $ed = if ($env:EDITOR) { $env:EDITOR } else { 'notepad' }; if ($ed -match 'code') { & $ed -g "$($p[0]):$($p[1])" } else { & $ed $p[0] } }
 }
-function global:findbig {
+function global:bigfiles {
     $size = if ($args[0]) { $args[0] } else { '100M' }
-    if ($size -notmatch '^(\d+)\s*([KMG])?B?$') { 'usage: findbig [size like 100M or 2G] [folder]'; return }
+    if ($size -notmatch '^(\d+)\s*([KMG])?B?$') { 'usage: bigfiles [size like 100M or 2G] [folder]'; return }
     $min = [int64]$Matches[1] * @{ '' = 1; K = 1KB; M = 1MB; G = 1GB }[[string]$Matches[2]]
     Get-ChildItem $(if ($args[1]) { $args[1] } else { '.' }) -Recurse -File -ErrorAction SilentlyContinue |
         Where-Object Length -gt $min | Sort-Object Length -Descending |
         Select-Object @{n = 'size'; e = { '{0:N1}MB' -f ($_.Length / 1MB) } }, FullName | Format-Table -AutoSize
 }
-function global:duf {
+function global:disk {
     Get-ChildItem $(if ($args[0]) { $args[0] } else { '.' }) -Force -ErrorAction SilentlyContinue | ForEach-Object {
         $s = if ($_.PSIsContainer) { (Get-ChildItem $_.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum } else { $_.Length }
         [pscustomobject]@{ size = '{0:N1}MB' -f ($s / 1MB); bytes = $s; name = $_.Name }
@@ -330,81 +348,239 @@ function global:note {
         default { Add-Content $file "$(Get-Date -Format 'yyyy-MM-dd HH:mm')  $($args -join ' ')" -Encoding UTF8; Ok 'noted.' }
     }
 }
-function global:copyclip { if ($args[0]) { Get-Content $args[0] -Raw | Set-Clipboard } else { $input | Set-Clipboard }; Ok 'copied to clipboard.' }
-function global:rep { if (-not $args[0]) { 'usage: rep <file> - save the clipboard into a file'; return }; if ((Test-Path $args[0]) -and -not (Ask "'$($args[0])' exists. overwrite?")) { return }; Get-Clipboard -Raw | Set-Content $args[0] -Encoding UTF8; Ok "saved clipboard into $($args[0])" }
-function global:runclip {
+function global:copyfile { if ($args[0]) { Get-Content $args[0] -Raw | Set-Clipboard } else { $input | Set-Clipboard }; Ok 'copied to clipboard.' }
+function global:pastefile { if (-not $args[0]) { 'usage: pastefile <file> - save the clipboard into a file'; return }; if ((Test-Path $args[0]) -and -not (Ask "'$($args[0])' exists. overwrite?")) { return }; Get-Clipboard -Raw | Set-Content $args[0] -Encoding UTF8; Ok "saved clipboard into $($args[0])" }
+function global:runcopied {
     $code = Get-Clipboard -Raw; if (-not $code) { Warn 'clipboard is empty.'; return }
     Write-Host $code -ForegroundColor DarkGray
-    if (Ask 'run this as python?' 'y') { $t = Join-Path $env:TEMP 'runclip.py'; WriteUtf8 $t $code; python $t; Remove-Item $t }
+    if (Ask 'run this as python?' 'y' -Risky) { $t = Join-Path $env:TEMP 'runcopied.py'; WriteUtf8 $t $code; python $t; Remove-Item $t }
 }
-function global:reveal {
+function global:myip {
     $local = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -notmatch 'Loopback|vEthernet|WSL' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1).IPAddress
     try { $pub = (Invoke-RestMethod https://api.ipify.org -TimeoutSec 5) } catch { $pub = 'offline?' }
     Write-Host "  local   $local"; Write-Host "  public  $pub"
 }
-function global:host {
+function global:share {
     $port = if ($args[0]) { $args[0] } else { 8080 }
     Say "open: http://localhost:$port"
     if (Test-Path package.json) { $env:PORT = $port; npm start }
     elseif (Has python) { python -m http.server $port }
     else { Warn 'install python to serve files: winget install Python.Python.3.12' }
 }
-function global:fkill {
+function global:killapp {
     $sel = Get-Process | Sort-Object WorkingSet64 -Descending | ForEach-Object { '{0,7} {1,8:N0}MB  {2}' -f $_.Id, ($_.WorkingSet64 / 1MB), $_.ProcessName } |
         Pick --multi --header='tab = mark, enter = stop, sorted by memory' --prompt='stop > '
     foreach ($l in $sel) { $id = [int]($l.Trim() -split '\s+')[0]; Stop-Process -Id $id -ErrorAction SilentlyContinue; Ok "stopped $id" }
 }
-function global:up {
+function global:upgrade {
     if (Has winget) { winget upgrade --all --include-unknown --accept-source-agreements }
     if (Has scoop) { scoop update *; }
     Ok 'done.'
 }
-function global:scrub {
+function global:cleanup {
     Say "this clears your temp folder ($env:TEMP)."
+    Explain 'temp files are leftovers programs forgot to delete. removing them is safe, anything still in use gets skipped.'
     if (-not (Ask 'go ahead?' 'y')) { return }
     Get-ChildItem $env:TEMP -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
     Ok 'clean (files in use were skipped).'
 }
-function global:gfix {
+function global:gitsetup {
     $s = [ordered]@{ 'push.autoSetupRemote' = 'true'; 'pull.rebase' = 'true'; 'rebase.autoStash' = 'true'; 'merge.conflictStyle' = 'zdiff3'; 'init.defaultBranch' = 'main'; 'fetch.prune' = 'true'; 'diff.algorithm' = 'histogram'; 'core.autocrlf' = 'input' }
     $s.GetEnumerator() | ForEach-Object { "    $($_.Key) $($_.Value)" }
-    if (Ask 'apply these to your global git config?' 'y') { $s.GetEnumerator() | ForEach-Object { git config --global $_.Key $_.Value }; Ok 'git is set up.' }
+    if (Ask 'apply these to your global git config?' 'y' -Risky) { $s.GetEnumerator() | ForEach-Object { git config --global $_.Key $_.Value }; Ok 'git is set up.' }
 }
-function global:ninja {
-    if (-not (Has winget)) { Warn 'ninja on windows needs winget (App Installer from the Microsoft Store).'; return }
-    $tools = [ordered]@{
-        'Git.Git' = 'git - version control'; 'GitHub.cli' = 'gh - github from the terminal'; 'JesseDuffield.lazygit' = 'lazygit - friendly git screen'
-        'Neovim.Neovim' = 'neovim - powerful editor'; 'zyedidia.micro' = 'micro - easy editor'; 'Python.Python.3.12' = 'python 3'
-        'OpenJS.NodeJS.LTS' = 'nodejs - javascript + npm'; 'GoLang.Go' = 'go language'; 'Rustlang.Rustup' = 'rust language'
-        'jqlang.jq' = 'jq - read json'; 'MikeFarah.yq' = 'yq - read yaml'; 'aria2.aria2' = 'aria2 - fast downloads'
-        'Rclone.Rclone' = 'rclone - sync with cloud drives'; 'yt-dlp.yt-dlp' = 'yt-dlp - download videos'; 'Gyan.FFmpeg' = 'ffmpeg - convert video/audio'
-        'ImageMagick.ImageMagick' = 'imagemagick - edit images'; 'aristocratos.btop4win' = 'btop - system monitor'; '7zip.7zip' = '7-zip - archives'
-        'Insecure.Nmap' = 'nmap - scan your own network'; 'sharkdp.hyperfine' = 'hyperfine - benchmark commands'; 'Microsoft.PowerToys' = 'powertoys - windows extras'
-        'glzr-io.glazewm' = 'glazewm - tiling windows (i3-like), desktop'; 'LGUG2Z.komorebi' = 'komorebi - tiling windows, desktop'
-        'LGUG2Z.whkd' = 'whkd - hotkeys for komorebi, desktop'; 'AmN.yasb' = 'yasb - custom top status bar, desktop'
-        'lazyvim' = 'lazyvim - turns neovim into a full IDE'; 'winutil' = 'winutil - chris titus windows toolbox (apps, tweaks)'
+# learn: easy guides (same files as linux: assets/learn/*.md)
+function global:learn {
+    $dirs = @((Join-Path $env:MYTERM_HOME 'assets\learn'), (Join-Path $env:MYTERM_STATE 'learn')) | Where-Object { Test-Path $_ }
+    $files = $dirs | ForEach-Object { Get-ChildItem $_ -Filter *.md }
+    $rows = $files | ForEach-Object { '{0,-11} {1}' -f $_.BaseName, ((Get-Content $_.FullName -TotalCount 1) -replace '^#\s*', '' -replace '^\S+ - ', '') }
+    $t = $args[0]
+    if ($t -eq 'list') { $rows | ForEach-Object { "  $_" }; return }
+    if (-not $t) {
+        $view = if (Has bat) { "bat --style=plain --color=always -l md `"$env:MYTERM_HOME\assets\learn\{1}.md`"" } else { "type `"$env:MYTERM_HOME\assets\learn\{1}.md`"" }
+        $sel = $rows | Pick --prompt='learn > ' --header='enter = read it   esc = close' "--preview=$view" "--preview-window=$(PreviewPos)"
+        if (-not $sel) { return }
+        $t = ($sel -split '\s+')[0]
     }
-    $sel = $tools.GetEnumerator() | ForEach-Object { '{0,-28} {1}' -f $_.Key, $_.Value } | Pick --multi --prompt='install > ' --header='tab = mark, enter = install'
-    foreach ($l in $sel) {
-        $id = ($l -split '\s+')[0]
-        if ($id -eq 'lazyvim') {
+    $f = $files | Where-Object { $_.BaseName -eq $t } | Select-Object -First 1
+    if (-not $f) { $f = $files | Where-Object { $_.BaseName -like "$t*" } | Select-Object -First 1 }
+    if (-not $f) { Warn "no guide called '$t'. see: learn list"; return }
+    if (Has glow) { glow -p $f.FullName } elseif (Has bat) { bat --style=plain --paging=always -l md $f.FullName } else { Get-Content $f.FullName | more }
+}
+
+# run: see what you can run in this project folder, then run it
+function global:run {
+    $o = [System.Collections.Generic.List[object]]::new()
+    function Add-Opt($n, $d, $c) { $o.Add([pscustomobject]@{ Name = $n; What = $d; Cmd = $c }) }
+    if (Test-Path package.json) {
+        $pm = if (Test-Path pnpm-lock.yaml) { 'pnpm' } elseif ((Test-Path bun.lockb) -or (Test-Path bun.lock)) { 'bun' } elseif (Test-Path yarn.lock) { 'yarn' } else { 'npm' }
+        if (-not (Test-Path node_modules)) { Add-Opt 'install' 'download the packages this project needs (do this first)' "$pm install" }
+        $sc = (Get-Content package.json -Raw | ConvertFrom-Json).scripts
+        if ($sc) {
+            foreach ($p in $sc.PSObject.Properties) {
+                $d = switch ($p.Name) { 'dev' { 'start it for development (reloads when you save)' } 'start' { 'start the app' } 'build' { 'make the final version for hosting' } 'test' { 'run the tests' } 'lint' { 'check the code for mistakes' } default { $p.Value } }
+                $c = if ($pm -eq 'npm' -and $p.Name -in 'start', 'test') { "npm $($p.Name)" } else { "$pm run $($p.Name)" }
+                Add-Opt $p.Name $d $c
+            }
+        }
+        Add-Opt 'outdated' 'see which packages have updates' "$pm outdated"
+    }
+    if ((Test-Path pyproject.toml) -or (Test-Path requirements.txt) -or (Get-ChildItem *.py -ErrorAction SilentlyContinue)) {
+        $req = if (Test-Path requirements.txt) { '-r requirements.txt' } else { '-e .' }
+        if ((Test-Path uv.lock) -and (Has uv)) { Add-Opt 'sync' 'install what this project needs (uv)' 'uv sync' }
+        elseif (-not (Test-Path .venv) -and ((Test-Path requirements.txt) -or (Test-Path pyproject.toml))) { Add-Opt 'venv' 'make a private python space (.venv) and install what it needs' "python -m venv .venv; .venv\Scripts\pip install $req" }
+        elseif (Test-Path .venv) { Add-Opt 'install' 'install what this project needs into .venv' ".venv\Scripts\pip install $req" }
+        $py = if (Test-Path .venv\Scripts\python.exe) { '.venv\Scripts\python' } else { 'python' }
+        foreach ($f in 'main.py', 'app.py', 'manage.py', 'server.py', 'run.py') {
+            if (Test-Path $f) { if ($f -eq 'manage.py') { Add-Opt 'runserver' 'start the django site' "$py manage.py runserver" } else { Add-Opt ($f -replace '\.py$', '') "run $f" "$py $f" } }
+        }
+        if ((Test-Path tests) -or (Get-ChildItem test_*.py -ErrorAction SilentlyContinue)) { Add-Opt 'pytest' 'run the tests' "$py -m pytest" }
+    }
+    if ((Test-Path Makefile) -and (Has make)) { Select-String -Path Makefile -Pattern '^([A-Za-z0-9][A-Za-z0-9_.-]*):([^=]|$)' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique | ForEach-Object { Add-Opt "make-$_" "make target '$_'" "make $_" } }
+    if (Test-Path Cargo.toml) { Add-Opt 'cargo-run' 'build and start it' 'cargo run'; Add-Opt 'cargo-test' 'run the tests' 'cargo test'; Add-Opt 'cargo-build' 'make the fast final version' 'cargo build --release' }
+    if (Test-Path go.mod) { Add-Opt 'go-run' 'build and start it' 'go run .'; Add-Opt 'go-test' 'run the tests' 'go test ./...'; Add-Opt 'go-build' 'make the final program' 'go build .' }
+    if (@('compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml') | Where-Object { Test-Path $_ }) {
+        Add-Opt 'up' 'start all the containers in the background' 'docker compose up -d'; Add-Opt 'down' 'stop them' 'docker compose down'; Add-Opt 'logs' 'watch what they print' 'docker compose logs -f'
+    }
+    if ($o.Count -eq 0) { Say "i don't see a project here (no package.json, python files, Makefile...)."; Say 'go into your project folder first, or try: learn npm'; return }
+    $pickName = $args[0]
+    if ($pickName -in '-h', '--help') { 'run - see what you can do in this project folder, and run it.'; '  run          pick from the list'; '  run <name>   run one directly (run dev, run test)'; '  run list     print the list'; return }
+    if ($pickName -eq 'list') { $o | ForEach-Object { '  {0,-14} {1}' -f $_.Name, $_.What }; return }
+    if (-not $pickName) {
+        $sel = $o | ForEach-Object { '{0,-14} {1}' -f $_.Name, $_.What } | Pick --prompt='run > ' --header='enter = run it'
+        if (-not $sel) { return }
+        $pickName = ($sel -split '\s+')[0]
+    }
+    $hit = $o | Where-Object { $_.Name -in $pickName, "make-$pickName", "cargo-$pickName", "go-$pickName" } | Select-Object -First 1
+    if (-not $hit) { Warn "nothing called '$pickName' here. see: run list"; return }
+    Say "running: $($hit.Cmd)"
+    Explain "this is the same as typing '$($hit.Cmd)' yourself. next time you can type it directly."
+    Invoke-Expression $hit.Cmd
+}
+
+# tools: reads the same list as the linux/mac version (config/tools.txt)
+function ToolRows {
+    Get-Content (Join-Path $env:MYTERM_HOME 'config\tools.txt') | Where-Object { $_ -match '\|' -and $_ -notmatch '^\s*#' } | ForEach-Object {
+        $f = $_.Split('|')
+        [pscustomobject]@{ Name = $f[0]; Group = $f[1]; What = $f[2]; Try = $f[3]; Win = $f[5].Trim(); Check = $f[6].Trim(); Login = $(if ($f.Count -gt 7) { $f[7].Trim() } else { '' }) }
+    }
+}
+function ToolInstalled($t) {
+    $c = if ($t.Check) { $t.Check } else { $t.Name }
+    if ($c -eq '-') { return $false }
+    foreach ($b in $c.Split(',')) { if (Has $b) { return $true } }
+    return $false
+}
+function ToolInstall($t) {
+    $w = $t.Win
+    if (-not $w -or $w -eq '-') { Warn "$($t.Name) isn't available on windows."; return $false }
+    Say "installing $($t.Name)..."
+    switch -Regex ($w) {
+        '^npm:(.+)' { if (-not (Has npm)) { Warn 'needs node + npm first. run: tools nodejs'; return $false }; npm install -g $Matches[1]; return ($LASTEXITCODE -eq 0) }
+        '^pip:(.+)' {
+            $py = @('python', 'py') | Where-Object { Has $_ } | Select-Object -First 1
+            if (-not $py) { Warn 'needs python first. run: tools python'; return $false }
+            if (Has pipx) { pipx install $Matches[1] } else { & $py -m pip install --user $Matches[1] }; return ($LASTEXITCODE -eq 0)
+        }
+        '^scoop:(.+)' { if (-not (Has scoop)) { Warn 'needs scoop (scoop.sh).'; return $false }; scoop install $Matches[1]; return ($LASTEXITCODE -eq 0) }
+        '^fn:lazyvim' {
             # LazyVim's own steps: back up any old neovim config, then clone the starter
             if (-not (Has nvim)) { winget install --id Neovim.Neovim -e --silent --accept-source-agreements --accept-package-agreements }
             $d = Join-Path $env:LOCALAPPDATA 'nvim'; $stamp = Get-Date -Format yyyyMMdd-HHmmss
             if (Test-Path $d) {
-                if (-not (Ask "move your current neovim config to nvim.backup.$stamp and install LazyVim?" 'y')) { continue }
+                if (-not (Ask "move your current neovim config to nvim.backup.$stamp and install LazyVim?" 'y' -Risky)) { return $false }
                 Move-Item $d "$d.backup.$stamp"
                 if (Test-Path "$d-data") { Move-Item "$d-data" "$d-data.backup.$stamp" }
             }
             git clone -q --depth 1 https://github.com/LazyVim/starter $d; Remove-Item (Join-Path $d '.git') -Recurse -Force
-            Ok 'lazyvim ready. open nvim, the first start installs the plugins.'
-        } elseif ($id -eq 'winutil') {
+            return $true
+        }
+        '^fn:supabase' {
+            if (-not (Has scoop)) { Warn 'supabase on windows installs through scoop. get it at scoop.sh, then run: tools supabase'; return $false }
+            scoop bucket add supabase https://github.com/supabase/scoop-bucket.git; scoop install supabase; return ($LASTEXITCODE -eq 0)
+        }
+        '^fn:winutil' {
             Say "winutil is chris titus's toolbox. it runs his script from christitus.com/win and needs admin."
-            if (Ask 'run it now?' 'y') { Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile', '-Command', 'irm https://christitus.com/win | iex' }
-        } else {
-            Say "installing $id..."; winget install --id $id -e --silent --accept-source-agreements --accept-package-agreements
+            if (Ask 'run it now?' 'y' -Risky) { Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile', '-Command', 'irm https://christitus.com/win | iex'; return $true }
+            return $false
+        }
+        default {
+            if (-not (Has winget)) { Warn 'needs winget (App Installer from the Microsoft Store).'; return $false }
+            winget install --id $w -e --silent --accept-source-agreements --accept-package-agreements
+            return ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189)   # that code = already installed
         }
     }
+}
+function ToolInfo($name) {
+    $t = ToolRows | Where-Object Name -EQ $name | Select-Object -First 1
+    if (-not $t) { Warn "no tool called '$name'."; return }
+    Write-Host "$($t.Name)  ($($t.Group))" -ForegroundColor White
+    "  $($t.What)"; ''
+    "  try it:     $($t.Try)"
+    if ($t.Login) { "  sign in:    $($t.Login)" }
+    "  install:    $(if ($t.Win -and $t.Win -ne '-') { $t.Win } else { 'not available on windows' })"
+    "  status:     $(if (ToolInstalled $t) { 'installed' } else { 'not installed' })"
+}
+function global:tools {
+    $all = ToolRows | Where-Object { $_.Win -and $_.Win -ne '-' }
+    $what = $args[1]
+    switch ($args[0]) {
+        { $_ -in '-h', '--help', 'help' } {
+            'tools - 100+ handy tools you can install whenever you want.'
+            '  tools              open the list (type to search, tab = mark, enter = install)'
+            '  tools <name> ...   install these right away'
+            '  tools list [group] print them        tools info <name>  details'
+            return
+        }
+        'login' {
+            $rows = ToolRows | Where-Object { $_.Login -and (ToolInstalled $_) } | ForEach-Object { '{0,-13} {1}' -f $_.Name, $_.Login }
+            if (-not $rows) { Say 'none of the tools you have need a sign in. (gh, supabase, vercel... show up here once installed)'; return }
+            $sel = $rows | Pick --prompt='sign in > ' --header='enter = sign in to it'
+            if ($sel) { $c = $sel.Substring(14).Trim(); Say "running: $c"; Invoke-Expression $c }
+            return
+        }
+        'list' { $all | Where-Object { -not $what -or $_.Group -eq $what } | ForEach-Object { '{0} {1,-13} {2,-9} {3}' -f $(if (ToolInstalled $_) { '*' } else { ' ' }), $_.Name, $_.Group, $_.What }; return }
+        'info' { ToolInfo $what; return }
+        '--preview' { ToolInfo $what; return }
+    }
+    $names = @($args)
+    if (-not $names) {
+        if ((Level) -eq 'beginner') {
+            # beginners: pick a group first, it's less scary than 120 lines
+            $info = @{ git = 'save and share code'; editor = 'write and edit code'; lang = 'programming languages: python, node, go, rust...'; files = 'find, move, sync and clean up files'
+                text = 'search and read text'; data = 'json, csv and databases'; web = 'web servers, putting sites online, testing apis'; cloud = 'docker, servers, supabase, firebase, aws...'
+                net = 'network checks'; system = 'see and control your computer'; media = 'video, audio and images'; security = 'security checks (for your own stuff)'
+                ai = 'AI coding helpers: claude, gemini, codex, copilot...'; fun = 'just for fun'; desktop = 'window managers and desktop extras'; android = 'phone stuff' }
+            $groups = @('everything     show all tools in one list') + ($all | Group-Object Group | ForEach-Object { '{0,-9} {1,-3} {2}' -f $_.Name, $_.Count, $info[$_.Name] })
+            $g = $groups | Pick --prompt='what kind of tool? > ' --header='pick a group. you can also just type to search'
+            if (-not $g) { return }
+            $g = ($g -split '\s+')[0]
+            if ($g -ne 'everything') { $all = $all | Where-Object Group -EQ $g }
+        }
+        $self = "pwsh -NoLogo -NoProfile -Command `"`$env:MYTERM_LIBONLY='1'; . '$env:MYTERM_HOME\shells\pwsh\profile.ps1'; tools --preview {2}`""
+        if (-not (Has pwsh)) { $self = $self -replace '^pwsh', 'powershell' }
+        $sel = $all | ForEach-Object { '{0} {1,-13} {2,-9} {3}' -f $(if (ToolInstalled $_) { '*' } else { ' ' }), $_.Name, $_.Group, $_.What } |
+            Pick --multi --prompt='install > ' --header='tab = mark   enter = install   * = already installed' "--preview=$self" "--preview-window=$(PreviewPos)"
+        $names = @($sel | ForEach-Object { $_.Substring(2).Trim().Split(' ')[0] })
+    }
+    if (-not $names) { Say 'nothing picked.'; return }
+    Explain "tools uses winget (windows' own app installer) to download programs. after it's done, type the 'try it' command to start."
+    $done = @(); $failed = @()
+    foreach ($n in $names) {
+        $t = ToolRows | Where-Object Name -EQ $n | Select-Object -First 1
+        if (-not $t) { Warn "no tool called '$n'. see: tools list"; $failed += $n; continue }
+        if (ToolInstall $t) { $done += $t } else { $failed += $n }
+    }
+    if ($done) {
+        ''; Ok "installed. here's how to start:"
+        $done | ForEach-Object { '  {0,-13} {1}' -f $_.Name, $_.Try }
+        Say 'new commands not found? open a new terminal tab.'
+        foreach ($t in $done | Where-Object Login) {
+            Explain "$($t.Name) works with an online account. signing in connects this computer to it. you can do it later with: tools login"
+            if (Ask "sign in to $($t.Name) now? (runs: $($t.Login))") { Invoke-Expression $t.Login }
+        }
+    }
+    if ($failed) { Warn "these didn't install: $($failed -join ' ')" }
 }
 
 # ===========================================================================
@@ -440,7 +616,7 @@ function global:gundo { git reset --soft HEAD~1 }
 function global:lg { lazygit @args }
 function global:x { extract @args }
 function global:bk { backup @args }
-function global:serve { host @args }
+function global:serve { share @args }
 function global:ff { fastfetch @args }
 function global:path { $env:PATH -split ';' }
 function global:now { Get-Date -Format 'yyyy-MM-dd HH:mm:ss' }
@@ -448,8 +624,7 @@ function global:weather { (Invoke-WebRequest 'https://wttr.in?format=3' -UseBasi
 function global:cheat($cmd) { (Invoke-WebRequest "https://cheat.sh/$cmd" -UseBasicParsing -UserAgent 'curl').Content }
 function global:pwshrc { & $env:EDITOR $PROFILE }
 function global:reload! { . $PROFILE }
-function global:myip { reveal }
-function global:ft { ftext @args }
+function global:ft { search @args }
 if (Has eza) {
     function global:ls { eza --icons=auto --group-directories-first @args }
     function global:la { eza --icons=auto -la --group-directories-first --git @args }
@@ -469,29 +644,32 @@ else { function global:v { notepad @args } }
 # ===========================================================================
 function global:myterm {
     $menu = [ordered]@{
-        'style    colors - pick a color theme' = { setstyle }
-        'style    font - install a nerd font' = { setlook }
-        'style    prompt - arrow, frame, pill shape' = { setprompt }
-        'style    ascii art on the dashboard' = { kawai }
-        'style    your name on the dashboard' = { $n = Read-Host 'your name'; if ($n) { setname $n } }
-        'style    dashboard on startup: off' = { dash off }
-        'style    dashboard on startup: on' = { dash on }
-        'style    reset colors and prompt' = { setstyle reset; setprompt reset }
-        'install  tools - pick from the list' = { ninja }
-        'install  update windows apps (winget)' = { up }
+        'start    learn - easy guides (npm, git, docker, hosting...)' = { learn }
+        'start    run - what can I run in this folder?' = { run }
+        'start    my level: beginner / pro / advanced' = { myterm level }
+        'style    colors - pick a color theme' = { theme }
+        'style    font - install a nerd font' = { font }
+        'style    prompt - arrow, frame, pill shape' = { style }
+        'style    ascii art on the dashboard' = { art }
+        'style    your name on the dashboard' = { $n = Read-Host 'your name'; if ($n) { myname $n } }
+        'style    dashboard on startup: off' = { welcome off }
+        'style    dashboard on startup: on' = { welcome on }
+        'style    reset colors and prompt' = { theme reset; style reset }
+        'install  tools - pick from 100+ (git, node, docker, caddy...)' = { tools }
+        'install  update windows apps (winget)' = { upgrade }
         'install  update myterm itself' = { myterm update }
         'install  check what is installed' = { myterm doctor }
-        'files    browse files with preview' = { peek }
-        'files    search text inside files' = { $t = Read-Host 'text to find'; if ($t) { ftext $t } }
-        'files    find big files' = { findbig }
-        'files    biggest things in this folder' = { duf }
+        'files    browse files with preview' = { files }
+        'files    search text inside files' = { $t = Read-Host 'text to find'; if ($t) { search $t } }
+        'files    find big files' = { bigfiles }
+        'files    biggest things in this folder' = { disk }
         'files    quick notes - show' = { note }
         'files    quick notes - add' = { $t = Read-Host 'note'; if ($t) { note $t } }
-        'network  my ip addresses' = { reveal }
-        'network  share this folder' = { host }
-        'system   stop running programs' = { fkill }
-        'system   clean temp files' = { scrub }
-        'system   git good defaults' = { gfix }
+        'network  my ip addresses' = { myip }
+        'network  share this folder' = { share }
+        'system   stop running programs' = { killapp }
+        'system   clean temp files' = { cleanup }
+        'system   git good defaults' = { gitsetup }
         'help     all commands' = { myterm help }
         'help     keyboard shortcuts' = { myterm keys }
         'help     uninstall myterm' = { myterm uninstall }
@@ -506,6 +684,20 @@ function global:myterm {
             $menu.Keys | ForEach-Object { "  $_" }
             "`n  shortcuts: q c h .. ... mkcd touch which  ls la lt cat  g ga gc gp gl gs gd  v py"
             "  full guide: $env:MYTERM_HOME\docs\COMMANDS.md`n"
+        }
+        'level' {
+            $lv = $args[1]
+            if (-not $lv) {
+                "  you are: $(Level)`n"
+                $lv = ("beginner   explains things and asks before doing them", "pro        short messages, answers easy questions for you", "advanced   quiet. details only when you ask (--help, learn)" | Pick --prompt='level > ')
+                if (-not $lv) { return }
+                $lv = ($lv -split '\s+')[0]
+            }
+            if ($lv -notin 'beginner', 'pro', 'advanced') { Warn 'pick one: beginner, pro or advanced'; return }
+            WriteUtf8 (Join-Path $env:MYTERM_STATE 'level') $lv
+            Ok "level set to $lv."
+            if ($lv -eq 'beginner') { Say "you'll see little '|' notes explaining things. 'learn' has easy guides." }
+            if ($lv -eq 'advanced') { Say "it'll stay quiet now. risky things (deleting, running scripts) still ask." }
         }
         'keys' {
             "`n  alt+m       open the myterm menu`n  ctrl+r      search history`n  ctrl+t      pick a file (needs PSFzf, optional)`n  right arrow accept the grey suggestion`n  tab         complete, with a menu`n  ctrl+l      clear screen`n  in menus: type = search, tab = mark, enter = choose, esc = cancel`n"
@@ -531,13 +723,42 @@ function global:myterm {
 # interactive setup. the installer loads this file with MYTERM_LIBONLY=1 to
 # reuse the functions above without doing any of this.
 # ===========================================================================
+# old names from the first version still work
+Set-Alias -Scope Global -Name amv -Value settings -Option AllScope -Force
+Set-Alias -Scope Global -Name beam -Value webterm -Option AllScope -Force
+Set-Alias -Scope Global -Name copyclip -Value copyfile -Option AllScope -Force
+Set-Alias -Scope Global -Name dash -Value welcome -Option AllScope -Force
+Set-Alias -Scope Global -Name duf -Value disk -Option AllScope -Force
+Set-Alias -Scope Global -Name findbig -Value bigfiles -Option AllScope -Force
+Set-Alias -Scope Global -Name fkill -Value killapp -Option AllScope -Force
+Set-Alias -Scope Global -Name freplace -Value replace -Option AllScope -Force
+Set-Alias -Scope Global -Name ftext -Value search -Option AllScope -Force
+Set-Alias -Scope Global -Name gfix -Value gitsetup -Option AllScope -Force
+Set-Alias -Scope Global -Name kawai -Value art -Option AllScope -Force
+Set-Alias -Scope Global -Name ninja -Value tools -Option AllScope -Force
+Set-Alias -Scope Global -Name peek -Value files -Option AllScope -Force
+Set-Alias -Scope Global -Name rep -Value pastefile -Option AllScope -Force
+Set-Alias -Scope Global -Name reveal -Value myip -Option AllScope -Force
+Set-Alias -Scope Global -Name runclip -Value runcopied -Option AllScope -Force
+Set-Alias -Scope Global -Name scrub -Value cleanup -Option AllScope -Force
+Set-Alias -Scope Global -Name setbg -Value wallpaper -Option AllScope -Force
+Set-Alias -Scope Global -Name setlook -Value font -Option AllScope -Force
+Set-Alias -Scope Global -Name setname -Value myname -Option AllScope -Force
+Set-Alias -Scope Global -Name setprompt -Value style -Option AllScope -Force
+Set-Alias -Scope Global -Name setrepo -Value mirror -Option AllScope -Force
+Set-Alias -Scope Global -Name setstyle -Value theme -Option AllScope -Force
+Set-Alias -Scope Global -Name snatch -Value getapk -Option AllScope -Force
+Set-Alias -Scope Global -Name tssh -Value sshserver -Option AllScope -Force
+Set-Alias -Scope Global -Name up -Value upgrade -Option AllScope -Force
+Set-Alias -Scope Global -Name warp -Value phone -Option AllScope -Force
+
 if ($env:MYTERM_LIBONLY) { return }
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $env:PATH = "$HOME\.local\bin;$env:PATH"
 if (-not $env:EDITOR) { $env:EDITOR = if (Has nvim) { 'nvim' } elseif (Has code) { 'code --wait' } else { 'notepad' } }
 
-# colors chosen with setstyle
+# colors chosen with theme
 $osc = Join-Path $env:MYTERM_STATE 'colors.osc'
 if (Test-Path $osc) { [Console]::Write((ReadUtf8 $osc)) }
 
@@ -559,4 +780,4 @@ $env:STARSHIP_CONFIG = if (Test-Path $userToml) { $userToml } else { $PromptOut 
 if (-not (Test-Path $PromptOut)) { PromptBuild }
 if (Has starship) { Invoke-Expression (& starship init powershell --print-full-init | Out-String) }
 
-dash --startup
+welcome --startup

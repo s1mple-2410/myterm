@@ -21,6 +21,7 @@
 param(
     [ValidateSet('', 'minimal', 'recommended', 'full')][string]$Preset = '',
     [string]$Name = '',
+    [ValidateSet('', 'beginner', 'pro', 'advanced')][string]$Level = '',
     [switch]$Yes,
     [switch]$DryRun,
     [switch]$NoCmd,
@@ -67,6 +68,13 @@ if (-not $Preset) {
     $Preset = switch (AskChoice 'pick 1, 2 or 3' '2') { '1' { 'minimal' } '3' { 'full' } default { 'recommended' } }
 }
 if (-not $Name) { $Name = AskChoice 'your name for the dashboard' $env:USERNAME }
+if (-not $Level) {
+    Write-Host '  how much do you know already?'
+    Write-Host '    1) beginner  explains what is happening and asks first (default)'
+    Write-Host '    2) pro       short messages, answers the easy questions for you'
+    Write-Host '    3) advanced  quiet. details only when you ask (--help, learn)'
+    $Level = switch (AskChoice 'pick 1, 2 or 3' '1') { { $_ -in '2', 'pro' } { 'pro' } { $_ -in '3', 'advanced' } { 'advanced' } default { 'beginner' } }
+}
 Info "preset: $Preset   name: $Name"
 if ($DryRun) { Info 'dry run: nothing will be changed.' }
 if (-not $DryRun) { New-Item -ItemType Directory -Force (Split-Path $Log), $Backup | Out-Null; Start-Transcript -Path $Log -Append | Out-Null }
@@ -151,13 +159,14 @@ $env:MYTERM_LIBONLY = '1'; . (Join-Path $MyHome 'shells\pwsh\profile.ps1'); Remo
 # --- 5. settings ---------------------------------------------------------------
 Step 'saving your settings'
 [IO.File]::WriteAllText((Join-Path $State 'name'), $Name)
+[IO.File]::WriteAllText((Join-Path $State 'level'), $Level)
 if (-not (Test-Path (Join-Path $State 'theme'))) { [IO.File]::WriteAllText((Join-Path $State 'theme'), 'myterm') }
 PromptBuild
 Good 'name, prompt, theme'
 
 if ($Preset -ne 'minimal' -and -not (Test-Path (Join-Path $State 'font'))) {
     Step 'nerd font (so icons show up)'
-    setlook Meslo
+    font Meslo
 }
 WriteFragment
 Good "windows terminal: added the 'MyTerm' colors + font to your PowerShell and CMD tabs"

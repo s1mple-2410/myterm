@@ -5,11 +5,12 @@
 cd "$(dirname "$0")/.." || exit 1
 group_of() {
   case "$1" in
-    dash|kawai|setstyle|setlook|setprompt|seticon|setframe|setpill|setname|setbg) echo "1|Look & feel" ;;
-    peek|ftext|findbig|duf|extract|backup|freplace|checksum|encrypt|decrypt|note) echo "2|Files" ;;
-    copyclip|rep|runclip) echo "3|Clipboard" ;;
-    host|beam|reveal|tssh) echo "4|Network" ;;
-    amv|snatch|warp|setrepo) echo "6|Android only" ;;
+    myterm|learn|run|tools) echo "0|Start here" ;;
+    welcome|art|theme|font|style|seticon|setframe|setpill|myname|wallpaper) echo "1|Look & feel" ;;
+    files|search|bigfiles|disk|extract|backup|replace|checksum|encrypt|decrypt|note) echo "2|Files" ;;
+    copyfile|pastefile|runcopied) echo "3|Clipboard" ;;
+    share|webterm|myip|sshserver) echo "4|Network" ;;
+    settings|getapk|phone|mirror) echo "6|Android only" ;;
     *) echo "5|System" ;;
   esac
 }
@@ -31,6 +32,14 @@ group_of() {
     echo '```'
     echo
   done
+  echo "## Old names still work"
+  echo
+  echo "Typed an old name from muscle memory? It still runs the new command."
+  echo
+  echo "| old | now |"
+  echo "| :-- | :-- |"
+  sed -n '/# old names from the first version/,$p' shells/zsh/aliases.zsh | grep -oE "alias [a-z]+='[a-z]+'" | sed -E "s/alias ([a-z]+)='([a-z]+)'/| \\\`\\1\\\` | \\\`\\2\\\` |/"
+  echo
   echo "## Shortcuts (aliases)"
   echo
   echo "Defined in \`shells/zsh/aliases.zsh\`, \`shells/fish/aliases.fish\`, \`shells/pwsh/profile.ps1\` and \`shells/cmd/aliases.doskey\`."

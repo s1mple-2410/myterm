@@ -6,48 +6,115 @@ Rebuild it with `bash docs/build-commands.sh`.
 **Tip:** you don't have to remember any of this. Type `myterm` (or press `alt+m`) for a menu.
 On Windows the same commands exist in PowerShell and CMD (minus the Android-only ones).
 
+## Start here
+
+### `learn`
+
+```
+learn - short, easy guides for the stuff nobody explains: npm, git, docker, ssh, hosting...
+
+usage:
+  learn            pick a guide from the list (preview on the side)
+  learn <topic>    open one right away (example: learn npm)
+  learn list       print the topics
+
+the guides are plain text files in assets/learn/. you can add your own
+in ~/.config/myterm/learn/ (same format: line 1 is "# topic - what it is").
+```
+
+### `myterm`
+
+```
+myterm - the main command. start here if you forget anything.
+
+usage:
+  myterm             open the menu (or press alt+m anywhere)
+  myterm help        list every command, grouped, with one line each
+  myterm update      pull the latest version and rebuild your prompt
+  myterm doctor      check what's installed and what's missing
+  myterm version     show which version you're on
+  myterm keys        list the keyboard shortcuts
+  myterm level       beginner, pro or advanced (how much it explains and asks)
+  myterm uninstall   remove everything and put your old files back
+
+every command also has its own help:  <command> --help
+```
+
+### `run`
+
+```
+run - see what you can do in this project folder, and run it. no need to remember npm/make/cargo commands.
+
+usage:
+  run            list everything you can run here, pick one
+  run <name>     run that one directly (example: run dev, run test)
+  run list       just print the list
+
+it understands: package.json (npm, pnpm, yarn, bun), python projects, Makefile,
+justfile, Cargo.toml (rust), go.mod, and docker compose files.
+it always shows the real command before running it, so you learn as you go.
+```
+
+### `tools`
+
+```
+tools - 100+ handy tools you can install whenever you want. nothing is forced on you.
+
+usage:
+  tools              open the list. type to search, tab = mark, enter = install
+  tools <name> ...   install these right away (example: tools lazygit btop)
+  tools list         print everything (add a group: tools list web)
+  tools info <name>  what it is, how to try it, how it gets installed
+  tools login        sign in to the tools you installed (github, supabase, vercel...)
+
+groups: git editor lang files text data web cloud net system media security ai pi fun desktop android
+beginners see the groups first, then the tools inside. pro/advanced get one big searchable list.
+the list lives in config/tools.txt, so adding a tool is one line.
+only tools that can actually install on your device are shown.
+```
+
 ## Look & feel
 
-### `dash`
+### `art`
 
 ```
-dash - the welcome dashboard (ascii art + system info + a random tip)
+art - pick the ascii art shown on the dashboard
 
 usage:
-  dash          show it now
-  dash off      stop showing it when a new terminal opens
-  dash on       show it again on every new terminal
-
-it fits itself to your screen: art next to info on wide screens,
-art above info on phones, and just the info when even that's too tight.
-change the art with `kawai`, change the name with `setname`.
-```
-
-### `kawai`
-
-```
-kawai - pick the ascii art shown on the dashboard
-
-usage:
-  kawai             open the picker (arrows to browse, enter to use)
-  kawai -a <name>   add your own art: paste it, then press ctrl+d
-  kawai -rm         delete one of your own arts
+  art             open the picker (arrows to browse, enter to use)
+  art -a <name>   add your own art: paste it, then press ctrl+d
+  art -rm         delete one of your own arts
 
 built-in art lives in the repo, yours goes in ~/.config/myterm/ascii/
 tip: art narrower than ~30 characters looks best on phones.
 ```
 
-### `setbg`
+### `font`
 
 ```
-setbg - put a wallpaper behind termux (android only)
+font - change the terminal font (nerd fonts, so icons show up)
 
 usage:
-  setbg                pick an image from Downloads, Pictures or Camera
-  setbg photo.jpg      use this file
-  setbg --default      remove the wallpaper
+  font          pick a font from a list
+  font Meslo    install that one straight away
 
-note: needs a termux version that supports background images.
+  font size 13  change just the size
+
+termux: the font is applied right away.
+desktop: the font is installed for you, then set in the terminal apps it
+         knows: kitty, ghostty, foot, alacritty, gnome terminal, ptyxis,
+         xfce terminal, lxterminal (raspberry pi), macos terminal.
+         the old config is saved next to it as *.myterm-bak first.
+         other apps: it tells you the exact font name to pick.
+```
+
+### `myname`
+
+```
+myname - change the name shown on the dashboard
+
+usage:
+  myname Alex
 ```
 
 ### `setframe`
@@ -75,29 +142,6 @@ usage:
   seticon -rm      remove an icon from your saved list
 ```
 
-### `setlook`
-
-```
-setlook - change the terminal font (nerd fonts, so icons show up)
-
-usage:
-  setlook          pick a font from a list
-  setlook Meslo    install that one straight away
-
-termux: the font is applied right away.
-desktop: the font gets installed for your user, then pick it in your
-         terminal's settings (look for "<name> Nerd Font").
-```
-
-### `setname`
-
-```
-setname - change the name shown on the dashboard
-
-usage:
-  setname Alex
-```
-
 ### `setpill`
 
 ```
@@ -107,29 +151,29 @@ usage:
   setpill       pick: rounded, sharp, slanted, flames, pixels, square
   setpill -d    back to rounded
 
-needs a nerd font to look right (setlook installs one).
+needs a nerd font to look right (font installs one).
 ```
 
-### `setprompt`
+### `style`
 
 ```
-setprompt - one menu for all the prompt looks (icon, frame, pill shape)
+style - one menu for all the prompt looks (icon, frame, pill shape)
 
 usage:
-  setprompt        open the menu
-  setprompt reset  put everything back to default
+  style        open the menu
+  style reset  put everything back to default
 ```
 
-### `setstyle`
+### `theme`
 
 ```
-setstyle - pick a color theme. 360+ themes, with a color preview.
+theme - pick a color theme. 360+ themes, with a color preview.
 
 usage:
-  setstyle            open the picker (type to search, enter to apply)
-  setstyle dracula    apply a theme by name
-  setstyle reset      go back to the default myterm colors
-  setstyle list       print all theme names
+  theme            open the picker (type to search, enter to apply)
+  theme dracula    apply a theme by name
+  theme reset      go back to the default myterm colors
+  theme list       print all theme names
 
 how it works:
   termux   -> writes ~/.termux/colors.properties and reloads termux
@@ -138,6 +182,34 @@ how it works:
 
 add your own: drop a file like the ones in themes/ into
 ~/.config/myterm/themes/  (background=, foreground=, cursor=, color0..15=)
+```
+
+### `wallpaper`
+
+```
+wallpaper - put a wallpaper behind termux (android only)
+
+usage:
+  wallpaper                pick an image from Downloads, Pictures or Camera
+  wallpaper photo.jpg      use this file
+  wallpaper --default      remove the wallpaper
+
+note: needs a termux version that supports background images.
+```
+
+### `welcome`
+
+```
+welcome - the welcome dashboard (ascii art + system info + a random tip)
+
+usage:
+  welcome          show it now
+  welcome off      stop showing it when a new terminal opens
+  welcome on       show it again on every new terminal
+
+it fits itself to your screen: art next to info on wide screens,
+art above info on phones, and just the info when even that's too tight.
+change the art with `art`, change the name with `myname`.
 ```
 
 ## Files
@@ -150,6 +222,17 @@ backup - make a quick copy with the date and time in the name
 usage:
   backup notes.txt     -> notes.txt.backup.20261219-142530
   backup myfolder
+```
+
+### `bigfiles`
+
+```
+bigfiles - find big files that eat your storage
+
+usage:
+  bigfiles            files over 100MB, below this folder
+  bigfiles 500M       files over 500MB
+  bigfiles 1G ~       files over 1GB in your home folder
 ```
 
 ### `checksum`
@@ -171,14 +254,14 @@ usage:
   decrypt secrets.txt.enc     -> secrets.txt
 ```
 
-### `duf`
+### `disk`
 
 ```
-duf - show the 20 biggest things inside a folder
+disk - show the 20 biggest things inside a folder
 
 usage:
-  duf          this folder
-  duf ~/Downloads
+  disk          this folder
+  disk ~/Downloads
 ```
 
 ### `encrypt`
@@ -204,39 +287,16 @@ usage:
 works with: zip, tar, tar.gz/tgz, tar.bz2, tar.xz, tar.zst, gz, bz2, xz, 7z, rar
 ```
 
-### `findbig`
+### `files`
 
 ```
-findbig - find big files that eat your storage
+files - look inside files without opening them (with syntax colors)
 
 usage:
-  findbig            files over 100MB, below this folder
-  findbig 500M       files over 500MB
-  findbig 1G ~       files over 1GB in your home folder
-```
+  files          browse files here (3 folders deep), preview on the side
+  files src      browse inside src/
 
-### `freplace`
-
-```
-freplace - find and replace text in many files. shows the files and asks first.
-
-usage:
-  freplace old new           every file below this folder
-  freplace old new '*.js'    only .js files
-
-plain text, not regex. a .bak copy of each changed file is kept.
-```
-
-### `ftext`
-
-```
-ftext - search for text inside files, with a preview of each match
-
-usage:
-  ftext todo           find "todo" in every file below this folder
-  ftext "api key" src  only look in src/
-
-case doesn't matter. enter opens the file in your editor at that line.
+enter shows the whole file, esc quits.
 ```
 
 ### `note`
@@ -251,167 +311,149 @@ usage:
   note -c            clear all notes (asks first)
 ```
 
-### `peek`
+### `replace`
 
 ```
-peek - look inside files without opening them (with syntax colors)
+replace - find and replace text in many files. shows the files and asks first.
 
 usage:
-  peek          browse files here (3 folders deep), preview on the side
-  peek src      browse inside src/
+  replace old new           every file below this folder
+  replace old new '*.js'    only .js files
 
-enter shows the whole file, esc quits.
+plain text, not regex. a .bak copy of each changed file is kept.
+```
+
+### `search`
+
+```
+search - search for text inside files, with a preview of each match
+
+usage:
+  search todo           find "todo" in every file below this folder
+  search "api key" src  only look in src/
+
+case doesn't matter. enter opens the file in your editor at that line.
 ```
 
 ## Clipboard
 
-### `copyclip`
+### `copyfile`
 
 ```
-copyclip - copy a file's text into your clipboard
+copyfile - copy a file's text into your clipboard
 
 usage:
-  copyclip notes.txt
-  echo hi | copyclip      (works with pipes too)
+  copyfile notes.txt
+  echo hi | copyfile      (works with pipes too)
 ```
 
-### `rep`
+### `pastefile`
 
 ```
-rep - save what's in your clipboard into a file
+pastefile - save what's in your clipboard into a file
 
 usage:
-  rep script.py       clipboard -> script.py (asks before overwriting)
+  pastefile script.py       clipboard -> script.py (asks before overwriting)
 ```
 
-### `runclip`
+### `runcopied`
 
 ```
-runclip - run python code that's in your clipboard
+runcopied - run python code that's in your clipboard
 
 usage:
-  runclip        shows the code first and asks before running it
+  runcopied        shows the code first and asks before running it
 ```
 
 ## Network
 
-### `beam`
+### `myip`
 
 ```
-beam - use this terminal from a browser on another device (same wifi)
+myip - show your ip addresses
 
 usage:
-  beam          view-only: the other device can watch, not type
-  beam --write  let the other device type too
-  beam 9000     pick the port (default 7681)
-
-a random password is made every time and shown on screen.
-only use it on wifi you trust. ctrl+c stops it.
+  myip     local ip (your wifi/lan) and public ip (what websites see)
 ```
 
-### `host`
+### `share`
 
 ```
-host - run the project in this folder, or just share the files
+share - run the project in this folder, or just share the files
 
 usage:
-  host          port 8080
-  host 3000     another port
+  share          port 8080
+  share 3000     another port
 
 it guesses: package.json -> npm start, main.py/app.py -> python,
 anything else -> a simple file server. open the link on any device on your wifi.
 ```
 
-### `reveal`
+### `sshserver`
 
 ```
-reveal - show your ip addresses
+sshserver - start or stop an ssh server so you can log in from another device
 
 usage:
-  reveal     local ip (your wifi/lan) and public ip (what websites see)
-```
-
-### `tssh`
-
-```
-tssh - start or stop an ssh server so you can log in from another device
-
-usage:
-  tssh start    start it and show how to connect
-  tssh stop     stop it
-  tssh status   is it running?
+  sshserver start    start it and show how to connect
+  sshserver stop     stop it
+  sshserver status   is it running?
 
 termux: port 8022, asks you to set a password the first time.
 linux/mac: uses the system ssh service (needs sudo).
 ```
 
+### `webterm`
+
+```
+webterm - use this terminal from a browser on another device (same wifi)
+
+usage:
+  webterm          view-only: the other device can watch, not type
+  webterm --write  let the other device type too
+  webterm 9000     pick the port (default 7681)
+
+a random password is made every time and shown on screen.
+only use it on wifi you trust. ctrl+c stops it.
+```
+
 ## System
 
-### `fkill`
+### `cleanup`
 
 ```
-fkill - pick running programs from a list and stop them
+cleanup - free up space: clears caches and package leftovers
 
 usage:
-  fkill       tab marks several, enter stops them
-
-it asks nicely first (TERM); if a program ignores that, it forces it (KILL).
-```
-
-### `gfix`
-
-```
-gfix - turn on sensible git settings (shows them and asks first)
-
-usage:
-  gfix
-```
-
-### `myterm`
-
-```
-myterm - the main command. start here if you forget anything.
-
-usage:
-  myterm             open the menu (or press alt+m anywhere)
-  myterm help        list every command, grouped, with one line each
-  myterm update      pull the latest version and rebuild your prompt
-  myterm doctor      check what's installed and what's missing
-  myterm version     show which version you're on
-  myterm keys        list the keyboard shortcuts
-  myterm uninstall   remove everything and put your old files back
-
-every command also has its own help:  <command> --help
-```
-
-### `ninja`
-
-```
-ninja - pick tools from a list and install them all at once
-
-usage:
-  ninja            open the list (tab = mark, enter = install)
-  ninja list       just print the list
-
-after installing, it shows a one-line "how to use" for each tool.
-works with pkg (termux), apt, dnf, pacman, zypper, apk and brew.
-```
-
-### `scrub`
-
-```
-scrub - free up space: clears caches and package leftovers
-
-usage:
-  scrub      shows what it will clear and asks first
+  cleanup    shows what it will clear and asks first
 
 safe: it doesn't touch your files, settings, or installed plugins.
 ```
 
-### `up`
+### `gitsetup`
 
 ```
-up - update all your system packages in one go
+gitsetup - turn on sensible git settings (shows them and asks first)
+
+usage:
+  gitsetup
+```
+
+### `killapp`
+
+```
+killapp - pick running programs from a list and stop them
+
+usage:
+  killapp       tab marks several, enter stops them
+
+it asks nicely first (TERM); if a program ignores that, it forces it (KILL).
+```
+
+### `upgrade`
+
+```
+upgrade - update all your system packages in one go
 
 usage:
   up        updates everything (asks for your password on linux)
@@ -419,53 +461,88 @@ usage:
 
 ## Android only
 
-### `amv`
+### `getapk`
 
 ```
-amv - open android settings screens from the terminal (android only)
+getapk - copy an installed app's apk into this folder (android only)
 
 usage:
-  amv          pick a screen from the list (type to search)
-  amv wifi     jump straight there (any word from the list works)
-  amv add      save your own shortcut (any android settings action)
-  amv rm       delete one of your shortcuts
-```
-
-### `setrepo`
-
-```
-setrepo - pick the fastest termux package mirror (android only)
-
-usage:
-  setrepo          test mirrors near you and pick one
-  setrepo classic  open termux's own mirror picker
-
-slow 'pkg install'? this usually fixes it.
-```
-
-### `snatch`
-
-```
-snatch - copy an installed app's apk into this folder (android only)
-
-usage:
-  snatch        pick an app from the list
+  getapk        pick an app from the list
 
 apps that are split into several apks (common for big apps) get all
 their parts copied into a folder.
 ```
 
-### `warp`
+### `mirror`
 
 ```
-warp - move files between termux and your phone storage (android only)
+mirror - pick the fastest termux package mirror (android only)
 
 usage:
-  warp in     pick files from phone storage, copy them here
-  warp out    pick files here, copy them to your phone's Download folder
+  mirror          test mirrors near you and pick one
+  mirror classic  open termux's own mirror picker
+
+slow 'pkg install'? this usually fixes it.
+```
+
+### `phone`
+
+```
+phone - move files between termux and your phone storage (android only)
+
+usage:
+  phone in     pick files from phone storage, copy them here
+  phone out    pick files here, copy them to your phone's Download folder
 
 tab marks several files. type to search.
 ```
+
+### `settings`
+
+```
+settings - open android settings screens from the terminal (android only)
+
+usage:
+  settings          pick a screen from the list (type to search)
+  settings wifi     jump straight there (any word from the list works)
+  settings add      save your own shortcut (any android settings action)
+  settings rm       delete one of your shortcuts
+```
+
+## Old names still work
+
+Typed an old name from muscle memory? It still runs the new command.
+
+| old | now |
+| :-- | :-- |
+| `amv` | `settings` |
+| `beam` | `webterm` |
+| `copyclip` | `copyfile` |
+| `dash` | `welcome` |
+| `duf` | `disk` |
+| `findbig` | `bigfiles` |
+| `fkill` | `killapp` |
+| `freplace` | `replace` |
+| `ftext` | `search` |
+| `gfix` | `gitsetup` |
+| `host` | `share` |
+| `kawai` | `art` |
+| `ninja` | `tools` |
+| `peek` | `files` |
+| `rep` | `pastefile` |
+| `reveal` | `myip` |
+| `runclip` | `runcopied` |
+| `scrub` | `cleanup` |
+| `setbg` | `wallpaper` |
+| `setlook` | `font` |
+| `setname` | `myname` |
+| `setprompt` | `style` |
+| `setrepo` | `mirror` |
+| `setstyle` | `theme` |
+| `snatch` | `getapk` |
+| `tssh` | `sshserver` |
+| `up` | `upgrade` |
+| `warp` | `phone` |
 
 ## Shortcuts (aliases)
 
@@ -486,7 +563,7 @@ Defined in `shells/zsh/aliases.zsh`, `shells/fish/aliases.fish`, `shells/pwsh/pr
   gundo            undo the last commit (keeps your changes)
   lg               lazygit
   x / bk           extract / backup
-  serve            share this folder (same as host)
+  serve            share this folder (same as share)
   t                tmux: join the "main" session or start it
   cheat <cmd>      quick examples for any command
   please           run your last command again with sudo

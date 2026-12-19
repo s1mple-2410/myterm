@@ -49,10 +49,9 @@ end
 command -q fdfind; and not command -q fd; and alias fd fdfind
 
 alias psg 'ps aux | grep -i'
-alias myip reveal
 alias ports 'command ss -tulpn 2>/dev/null; or command netstat -tulpn'
 command -q fastfetch; and alias neofetch fastfetch
-alias ft ftext
+alias ft search
 
 if test -d /data/data/com.termux
     alias sd 'cd /sdcard'
@@ -72,7 +71,7 @@ command -q lazygit; and alias lg lazygit
 
 alias x extract
 alias bk backup
-alias serve host
+alias serve share
 alias ff fastfetch
 alias path 'string split : $PATH'
 alias dfh 'df -h'
@@ -112,3 +111,33 @@ function _myterm_autols --on-variable PWD
     set -l n (command ls -A 2>/dev/null | count)
     test $n -gt 0 -a $n -le 200; and ls
 end
+
+# old names from the first version still work (if a real tool has that name, the real one wins)
+alias amv settings
+alias beam webterm
+alias copyclip copyfile
+command -q dash; or alias dash welcome
+command -q duf; or alias duf disk
+alias findbig bigfiles
+alias fkill killapp
+alias freplace replace
+alias ftext search
+alias gfix gitsetup
+command -q host; or alias host share
+alias kawai art
+alias ninja tools
+alias peek files
+alias rep pastefile
+alias reveal myip
+alias runclip runcopied
+alias scrub cleanup
+alias setbg wallpaper
+alias setlook font
+alias setname myname
+alias setprompt style
+alias setrepo mirror
+alias setstyle theme
+alias snatch getapk
+alias tssh sshserver
+alias up upgrade
+alias warp phone

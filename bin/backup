@@ -7,6 +7,7 @@
 
 MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 . "$MYTERM_HOME/core/lib.sh"
+case "${1:-}" in --*) ;; *) explain "this copies the file with the date in its name, so you can go back if you break something." ;; esac
 [ -n "${1:-}" ] || usage 1
 for item in "$@"; do
   [ -e "$item" ] || { warn "'$item' doesn't exist, skipping"; continue; }

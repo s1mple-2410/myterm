@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+#? theme - pick a color theme. 360+ themes, with a color preview.
+#?
+#? usage:
+#?   theme            open the picker (type to search, enter to apply)
+#?   theme dracula    apply a theme by name
+#?   theme reset      go back to the default myterm colors
+#?   theme list       print all theme names
+#?
+#? how it works:
+#?   termux   -> writes ~/.termux/colors.properties and reloads termux
+#?   anything else -> tells your terminal the new colors right away, and
+#?                    re-applies them every time a new shell starts.
+#?
+#? add your own: drop a file like the ones in themes/ into
+#? ~/.config/myterm/themes/  (background=, foreground=, cursor=, color0..15=)
+
+MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$MYTERM_HOME/core/lib.sh"
+case "${1:-}" in --*) ;; *) explain "themes change the 16 colors your terminal uses, so the prompt, menus and dashboard all change together." ;; esac
+
+THEMES_DIRS="$MYTERM_STATE/themes $MYTERM_HOME/themes"
+
+theme_file() {
+  local d
+  for d in $THEMES_DIRS; do [ -f "$d/$1.properties" ] && { echo "$d/$1.properties"; return 0; }; done
+  return 1
+}
+
+list_themes() {
+  local d f
+  for d in $THEMES_DIRS; do
+    for f in "$d"/*.properties; do [ -f "$f" ] && basename "$f" .properties; done
+  done | awk '!seen[$0]++'
+}
+
+val() { grep -m1 "^$1=" "$2" | cut -d= -f2 | tr -d ' \r'; }
+
+# draw the theme with true colors so you can see it before applying
+swatch() {
+  local f="$1" bg fg i hex r g b
+  bg=$(val background "$f"); fg=$(val foreground "$f")
+  rgb() { hex=${1#\#}; printf '%d;%d;%d' "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"; }
+  printf '%s\n\n' "$(head -1 "$f" | sed 's/^# *//')"
+  printf '\e[48;2;%sm\e[38;2;%sm  ~/projects $ git status                 \e[0m\n' "$(rgb "$bg")" "$(rgb "$fg")"
+  printf '\e[48;2;%sm\e[38;2;%sm  on branch main, all clean              \e[0m\n\n' "$(rgb "$bg")" "$(rgb "$(val color8 "$f")")"
+  for i in 0 1 2 3 4 5 6 7; do printf '\e[48;2;%sm    \e[0m' "$(rgb "$(val color$i "$f")")"; done; printf '\n'
+  for i in 8 9 10 11 12 13 14 15; do printf '\e[48;2;%sm    \e[0m' "$(rgb "$(val color$i "$f")")"; done; printf '\n'
+}
+
+apply() {
+  local f="$1" name i osc=""
+  name=$(basename "$f" .properties)
+  if is_termux; then
+    mkdir -p "$HOME/.termux"
+    [ -f "$HOME/.termux/colors.properties" ] && [ ! -f "$MYTERM_STATE/colors.properties.orig" ] \
+      && cp "$HOME/.termux/colors.properties" "$MYTERM_STATE/colors.properties.orig"
+    grep -v '^#' "$f" >"$HOME/.termux/colors.properties"
+    has termux-reload-settings && termux-reload-settings
+  else
+    # standard escape codes (OSC 4/10/11/12). works in windows terminal, gnome,
+    # kitty, alacritty, wezterm, iterm2, konsole and most others.
+    for i in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+      osc="$osc\033]4;$i;$(val color$i "$f")\007"
+    done
+    osc="$osc\033]10;$(val foreground "$f")\007\033]11;$(val background "$f")\007"
+    [ -n "$(val cursor "$f")" ] && osc="$osc\033]12;$(val cursor "$f")\007"
+    printf '%b' "$osc" >"$MYTERM_STATE/colors.osc"
+    printf '%b' "$osc"
+  fi
+  echo "$name" >"$MYTERM_STATE/theme"
+  ok "colors set to '$name'."
+}
+
+case "${1:-}" in
+  --swatch) swatch "$(theme_file "$2")"; exit 0 ;;
+  list) list_themes; exit 0 ;;
+  reset|default)
+    if is_termux && [ -f "$MYTERM_STATE/colors.properties.orig" ]; then
+      cp "$MYTERM_STATE/colors.properties.orig" "$HOME/.termux/colors.properties"
+      has termux-reload-settings && termux-reload-settings
+      ok "colors reset to what you had before myterm."; exit 0
+    fi
+    apply "$(theme_file myterm)"; exit 0 ;;
+  "") ;;
+  *) f=$(theme_file "$1") || die "no theme called '$1'. try 'theme list'."; apply "$f"; exit 0 ;;
+esac
+
+current=$(cat "$MYTERM_STATE/theme" 2>/dev/null)
+choice=$(list_themes | pick --prompt="theme > " --header="now: ${current:-myterm}   type to search, enter to apply" \
+  --preview="'$0' --swatch {}" --preview-window="$(preview_pos)") || exit 0
+[ -n "$choice" ] && apply "$(theme_file "$choice")"

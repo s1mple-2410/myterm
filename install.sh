@@ -11,6 +11,7 @@
 #   --preset minimal|recommended|full   how much to install (default: recommended)
 #   --shell zsh|fish|both               which shell to set up (default: zsh)
 #   --name NAME                         name for the dashboard
+#   --level beginner|pro|advanced       how much it explains and asks (default: beginner)
 #   --yes, -y                           accept the defaults, don't ask anything
 #   --dry-run                           show what would happen, change nothing
 #   --local                             use this folder instead of downloading (for devs)
@@ -34,6 +35,7 @@ while [ $# -gt 0 ]; do
     --preset) preset="$2"; shift ;;
     --shell)  shell_choice="$2"; shift ;;
     --name)   name="$2"; shift ;;
+    --level)  level="$2"; shift ;;
     -y|--yes) yes=1 ;;
     --dry-run) dry=1 ;;
     --local)  local_src="$(cd "$(dirname "$0")" && pwd)" ;;
@@ -85,6 +87,10 @@ else PM=none; DEVICE="unknown"
 fi
 grep -qi microsoft /proc/version 2>/dev/null && DEVICE="$DEVICE on wsl"
 case "$(uname -s)" in MINGW*|MSYS*) DEVICE="windows (msys2)"; has pacman && PM=pacman ;; esac
+# raspberry pi: say which one, and suggest the light preset on small ones
+PI_MODEL=$(tr -d '\0' </proc/device-tree/model 2>/dev/null | grep "Raspberry Pi")
+RAM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)
+[ -n "$PI_MODEL" ] && DEVICE="$PI_MODEL ($(uname -m))"
 say "device: ${B}$DEVICE${N}   packages: ${B}$PM${N}"
 SUDO=""; [ "$(id -u)" != 0 ] && ! is_termux && has sudo && SUDO=sudo
 
@@ -94,7 +100,11 @@ if [ -z "$preset" ]; then
   say "1) minimal      prompt, smart cd, fuzzy menus. small and fast."
   say "2) recommended  + nicer ls/cat, file search, fonts, dashboard info  ${D}(best for most people)${N}"
   say "3) full         + history sync (atuin), tmux, btop, lazygit, gh, web terminal"
-  case "$(ask_choice "pick 1, 2 or 3" 2)" in 1|minimal) preset=minimal ;; 3|full) preset=full ;; *) preset=recommended ;; esac
+  def_preset=2
+  if [ -n "${RAM_MB:-}" ] && [ "$RAM_MB" -lt 1000 ]; then
+    def_preset=1; say "${D}you have ${RAM_MB}MB of memory, so minimal is the default here. it keeps things fast.${N}"
+  fi
+  case "$(ask_choice "pick 1, 2 or 3" "$def_preset")" in 1|minimal) preset=minimal ;; 3|full) preset=full ;; *) preset=recommended ;; esac
 fi
 if [ -z "$shell_choice" ]; then
   step "which shell?"
@@ -107,7 +117,15 @@ if [ -z "$name" ]; then
   old_name=$(cat "$HOME/.termux_user" 2>/dev/null)    # from the old version
   name=$(ask_choice "your name for the dashboard" "${old_name:-${USER:-friend}}")
 fi
-say "preset: ${B}$preset${N}   shell: ${B}$shell_choice${N}   name: ${B}$name${N}"
+if [ -z "${level:-}" ]; then
+  step "how much do you know already?"
+  say "1) beginner  explains what's happening and asks first  ${D}(default)${N}"
+  say "2) pro       short messages, answers the easy questions for you"
+  say "3) advanced  quiet. details only when you ask (--help, learn)"
+  case "$(ask_choice "pick 1, 2 or 3" 1)" in 2|pro) level=pro ;; 3|advanced) level=advanced ;; *) level=beginner ;; esac
+fi
+case "$level" in beginner|pro|advanced) ;; *) level=beginner ;; esac
+say "preset: ${B}$preset${N}   shell: ${B}$shell_choice${N}   name: ${B}$name${N}   level: ${B}$level${N}"
 [ -n "$dry" ] && say "${Y}dry run: nothing will be changed.${N}"
 
 # start logging everything from here on
@@ -146,6 +164,21 @@ install_one() {
   esac
 }
 
+# installing needs admin rights. ask for the password once, here, where you can see it
+# (later the install details go to the log, so a hidden prompt would look like a freeze)
+if [ -n "$SUDO" ] && [ -z "$dry" ]; then
+  if ! sudo -n true 2>/dev/null; then
+    say "installing programs needs your password (sudo). you type it once, it doesn't show while typing."
+    if ! sudo -v </dev/tty 2>/dev/null; then
+      bad "no sudo, so i can't install programs. i'll set up everything else."
+      say "${D}ask whoever runs this machine to install: $want_pkgs${N}"
+      PM=nosudo
+    fi
+  fi
+  # keep sudo awake during long installs (raspberry pi can be slow)
+  [ "$PM" != nosudo ] && ( while sleep 50; do sudo -n true 2>/dev/null || exit; done ) &
+fi
+
 step "updating package lists"
 case "$PM" in
   pkg) run pkg update -y ;; apt) run $SUDO apt-get update ;; pacman) run $SUDO pacman -Sy --noconfirm ;;
@@ -158,7 +191,8 @@ for t in $want_pkgs; do
   if has "$b" || { [ "$t" = bat ] && has batcat; } || { [ "$t" = fd ] && has fdfind; }; then
     printf '  %s=%s %s\n' "$D" "$N" "$t"; note_ok "$t"; continue
   fi
-  if install_one "$t" >/dev/null 2>&1; then printf '  %s+%s %s\n' "$G" "$N" "$t"; note_ok "$t"
+  # the details go to the log file, not the screen
+  if install_one "$t" >>"${LOG:-/dev/null}" 2>&1 </dev/null; then printf '  %s+%s %s\n' "$G" "$N" "$t"; note_ok "$t"
   else printf '  %sx%s %s %s(not in your repos, see below)%s\n' "$Y" "$N" "$t" "$D" "$N"; note_fail "$t"
   fi
 done
@@ -171,6 +205,55 @@ if ! has starship && [ -z "$dry" ]; then
     good "starship"; FAIL_LIST=$(echo "$FAIL_LIST" | sed 's/ starship//')
   fi
 fi
+# some systems (debian 12 / raspberry pi os, older ubuntu) don't have a tool, or have
+# a version too old for us. grab the current one from the project's github instead.
+# it goes in ~/.local/bin, which comes first in PATH, so your system copy stays untouched.
+gh_get() { # gh_get <owner/repo> <file in the latest release> <program name>
+  local tmp b; tmp=$(mktemp -d) || return 1
+  curl -fsSL "https://github.com/$1/releases/latest/download/$2" -o "$tmp/dl" 2>/dev/null \
+    && tar -xzf "$tmp/dl" -C "$tmp" 2>/dev/null \
+    && b=$(find "$tmp" -type f -name "$3" | head -1) && [ -n "$b" ] \
+    && mkdir -p "$HOME/.local/bin" && chmod +x "$b" && mv "$b" "$HOME/.local/bin/$3"
+  local rc=$?; rm -rf "$tmp"
+  # some builds need a newer system than yours. if it won't even start, don't keep it
+  if [ $rc = 0 ] && ! "$HOME/.local/bin/$3" --version >/dev/null 2>&1; then rm -f "$HOME/.local/bin/$3"; return 1; fi
+  return $rc
+}
+ver_of() { "$1" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1; }
+older() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n | head -1)" = "$1" ] && [ "$1" != "$2" ]; } # older <have> <need>
+case "$(uname -m)" in
+  x86_64|amd64)  M_TRIPLE=x86_64-unknown-linux-gnu;  M_FF=amd64 ;;
+  aarch64|arm64) M_TRIPLE=aarch64-unknown-linux-gnu; M_FF=aarch64 ;;
+  armv7*|armv6*) M_TRIPLE=arm-unknown-linux-gnueabihf; M_FF=armv7l ;;
+  *) M_TRIPLE=""; M_FF="" ;;
+esac
+if [ -z "$dry" ] && ! is_termux && [ "$PM" != brew ] && [ "$(uname -s)" = Linux ]; then
+  # fzf 0.48+ is needed for the ctrl+t / alt+c keys. the official way to get it:
+  if ! has fzf || older "$(ver_of fzf)" 0.48; then
+    say "getting a newer fzf (yours is $(ver_of fzf || echo missing))..."
+    rm -rf "$HOME/.fzf"
+    if git clone -q --depth 1 https://github.com/junegunn/fzf.git "$HOME/.fzf" && "$HOME/.fzf/install" --bin >/dev/null 2>&1; then
+      mkdir -p "$HOME/.local/bin"; ln -sf "$HOME/.fzf/bin/fzf" "$HOME/.local/bin/fzf"; good "fzf $("$HOME/.local/bin/fzf" --version | cut -d' ' -f1)"
+      FAIL_LIST=$(echo "$FAIL_LIST" | sed 's/ fzf//')
+    fi
+  fi
+  # zoxide 0.8+ for `cd` to learn your folders
+  if ! has zoxide || older "$(ver_of zoxide)" 0.8; then
+    say "getting a newer zoxide..."
+    curl -fsSL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh >/dev/null 2>&1 \
+      && good "zoxide" && FAIL_LIST=$(echo "$FAIL_LIST" | sed 's/ zoxide//')
+  fi
+  if [ "$preset" != minimal ] && [ -n "$M_TRIPLE" ]; then
+    if ! has eza; then
+      gh_get eza-community/eza "eza_$M_TRIPLE.tar.gz" eza && good "eza (from github)" && FAIL_LIST=$(echo "$FAIL_LIST" | sed 's/ eza//')
+    fi
+    if ! has fastfetch; then
+      gh_get fastfetch-cli/fastfetch "fastfetch-linux-$M_FF.tar.gz" fastfetch && good "fastfetch (from github)" && FAIL_LIST=$(echo "$FAIL_LIST" | sed 's/ fastfetch//')
+    fi
+  fi
+  export PATH="$HOME/.local/bin:$PATH"
+fi
+
 # debian names some tools differently. little links so `bat` and `fd` just work.
 mkdir -p "$HOME/.local/bin"
 has batcat && ! has bat && run ln -sf "$(command -v batcat)" "$HOME/.local/bin/bat"
@@ -214,9 +297,9 @@ put_file() {
 }
 
 # leftovers from the old version of this repo
-if [ -f "$HOME/motd.sh" ] || [ -f "$HOME/.p10k.zsh" ] || [ -f "$HOME/ninja.sh" ]; then
+if [ -f "$HOME/motd.sh" ] || [ -f "$HOME/.p10k.zsh" ] || [ -f "$HOME/tools.sh" ]; then
   say "found the old version, moving its files into the backup"
-  for f in motd.sh ninja.sh .p10k.zsh .termux_user; do
+  for f in motd.sh tools.sh .p10k.zsh .termux_user; do
     [ -f "$HOME/$f" ] && run mv "$HOME/$f" "$BACKUP/$f" && [ -z "$dry" ] && echo "restore|$f" >>"$BACKUP/manifest"
   done
   if is_termux; then
@@ -259,7 +342,7 @@ if is_termux; then
   good "termux keys, colors"
   if [ "$preset" != minimal ] && [ -z "$dry" ]; then
     say "installing the Meslo nerd font (icons in the prompt)..."
-    bash "$SRC/vendor/termux-nf" Meslo >/dev/null 2>&1 && good "font" || bad "font download failed, run 'setlook' later"
+    bash "$SRC/vendor/termux-nf" Meslo >/dev/null 2>&1 && good "font" || bad "font download failed, run 'font' later"
   fi
   run termux-reload-settings 2>/dev/null
 fi
@@ -269,6 +352,7 @@ step "saving your settings"
 if [ -z "$dry" ]; then
   mkdir -p "$MYTERM_STATE"
   printf '%s\n' "$name" >"$MYTERM_STATE/name"
+  printf '%s\n' "$level" >"$MYTERM_STATE/level"
   MYTERM_HOME="$MYTERM_HOME" MYTERM_STATE="$MYTERM_STATE" bash -c '. "$MYTERM_HOME/core/lib.sh"; . "$MYTERM_HOME/core/prompt.sh"; prompt_build'
   echo "myterm" >"$MYTERM_STATE/theme"
   chmod +x "$MYTERM_HOME"/bin/* 2>/dev/null
@@ -295,7 +379,7 @@ step "all done"
 [ -n "$OK_LIST" ] && say "${G}ready:${N}$OK_LIST"
 if [ -n "$FAIL_LIST" ]; then
   say "${Y}couldn't install:${N}$FAIL_LIST"
-  say "${D}everything still works without them. you can try later with 'ninja' or your package manager.${N}"
+  say "${D}everything still works without them. you can try later with 'tools' or your package manager.${N}"
 fi
 [ -z "$dry" ] && say "backup of your old files: $BACKUP"
 [ -z "$dry" ] && say "install log: $LOG"
