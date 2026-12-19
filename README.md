@@ -35,6 +35,7 @@ If you're a pro: every menu item is a normal command with flags, nothing is hidd
 - **Suggestions as you type** (grey text, press → to accept) and colored commands
 - **Fuzzy menus** everywhere: type a few letters, arrow keys, enter
 - **Android extras**: open settings screens, pull APKs, move files between Termux and your phone
+- **Update alerts**: checks once a day in the background. the dashboard and menu tell you when a new version is out
 - **Safe install**: your old files get backed up, and uninstall puts them back
 
 ---
@@ -285,7 +286,7 @@ Some other things you can do:
 ## Update and uninstall
 
 ```bash
-myterm update      # get the latest version (the dashboard tells you when there is one)
+myterm update      # see what's new and get it (the dashboard and menu tell you when there is an update)
 myterm doctor      # see what's installed and what's missing
 myterm uninstall   # remove everything, put your old files back (or just type: off)
 ```

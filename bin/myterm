@@ -220,7 +220,10 @@ KEYS
 menu() {
   local row label cmd input f
   is_android && android_rows=1 || android_rows=0
-  row=$(printf '%s\n' "$MENU" | grep -v '^$' \
+  local menu_rows="$MENU"
+  [ -f "$MYTERM_STATE/update-available" ] && menu_rows="install|>> update available - get it now|myterm update
+$MENU"
+  row=$(printf '%s\n' "$menu_rows" | grep -v '^$' \
     | { [ "$android_rows" = 1 ] && cat || grep -v '^android|' | grep -v '(android)'; } \
     | awk -F'|' '{printf "%-8s %s\t%s\n", $1, $2, $3}' \
     | pick --delimiter='\t' --with-nth=1 --prompt="myterm > " \
@@ -269,7 +272,11 @@ case "${1:-}" in
   menu) menu ;;
   update)
     [ -d "$MYTERM_HOME/.git" ] || die "this copy wasn't installed with git, so it can't self-update. re-run the installer."
-    say "pulling the latest version..."
+    git -C "$MYTERM_HOME" fetch -q 2>/dev/null
+    new=$(git -C "$MYTERM_HOME" log --format='  - %s' HEAD..@{u} 2>/dev/null)
+    if [ -z "$new" ]; then rm -f "$MYTERM_STATE/update-available"; ok "you already have the latest version."; exit 0; fi
+    say "what's new:"; printf '%s\n' "$new"
+    say "updating..."
     git -C "$MYTERM_HOME" pull --ff-only || die "update failed. if you edited files inside $MYTERM_HOME, move your changes to ~/.zshrc.local (or the fish/pwsh equivalent) and try again."
     . "$MYTERM_HOME/core/prompt.sh"; prompt_build
     rm -f "$MYTERM_STATE/update-available"

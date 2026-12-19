@@ -266,12 +266,12 @@ function global:welcome {
     if ((Level) -ne 'advanced') { Write-Host "  > tip: $($tips | Get-Random)" -ForegroundColor DarkGray }
     # weekly update hint: git fetch runs hidden in the background, the next dashboard shows the result
     if ((Test-Path (Join-Path $env:MYTERM_HOME '.git')) -and -not (Test-Path (Join-Path $env:MYTERM_STATE 'no-update-check')) -and (Has git)) {
-        if (Test-Path (Join-Path $env:MYTERM_STATE 'update-available')) { Write-Host "  > update available: run 'myterm update'" -ForegroundColor Yellow }
+        if (Test-Path (Join-Path $env:MYTERM_STATE 'update-available')) { $n = (Get-Content (Join-Path $env:MYTERM_STATE 'update-available') -ErrorAction SilentlyContinue) -join ''; Write-Host "  > update available$(if ($n) { " ($n new)" }): run 'myterm update'" -ForegroundColor Yellow }
         $stamp = Join-Path $env:MYTERM_STATE 'last-update-check'
-        if (-not (Test-Path $stamp) -or (Get-Item $stamp).LastWriteTime -lt (Get-Date).AddDays(-7)) {
+        if (-not (Test-Path $stamp) -or (Get-Item $stamp).LastWriteTime -lt (Get-Date).AddDays(-1)) {
             New-Item -ItemType File -Force $stamp | Out-Null
             $flag = Join-Path $env:MYTERM_STATE 'update-available'
-            $cmd = "git -C `"$env:MYTERM_HOME`" fetch -q 2>nul && for /f %i in ('git -C `"$env:MYTERM_HOME`" rev-list HEAD..@{u} --count') do @if not %i==0 type nul > `"$flag`""
+            $cmd = "git -C `"$env:MYTERM_HOME`" fetch -q 2>nul && for /f %i in ('git -C `"$env:MYTERM_HOME`" rev-list HEAD..@{u} --count') do @if not %i==0 echo %i> `"$flag`""
             Start-Process cmd -ArgumentList '/c', $cmd -WindowStyle Hidden
         }
     }
@@ -676,7 +676,9 @@ function global:myterm {
     }
     switch ($args[0]) {
         { $_ -in $null, 'menu' } {
-            $k = $menu.Keys | Pick --prompt='myterm > ' --header='type to search   enter = open   esc = close'
+            $keys = @($menu.Keys)
+            if (Test-Path (Join-Path $env:MYTERM_STATE 'update-available')) { $menu['install  >> update available - get it now'] = { myterm update }; $keys = @('install  >> update available - get it now') + $keys }
+            $k = $keys | Pick --prompt='myterm > ' --header='type to search   enter = open   esc = close'
             if ($k) { & $menu[$k] }
         }
         { $_ -in 'help', '-h', '--help' } {
@@ -703,7 +705,11 @@ function global:myterm {
             "`n  alt+m       open the myterm menu`n  ctrl+r      search history`n  ctrl+t      pick a file (needs PSFzf, optional)`n  right arrow accept the grey suggestion`n  tab         complete, with a menu`n  ctrl+l      clear screen`n  in menus: type = search, tab = mark, enter = choose, esc = cancel`n"
         }
         'update' {
-            Say 'pulling the latest version...'
+            git -C $env:MYTERM_HOME fetch -q 2>$null
+            $new = git -C $env:MYTERM_HOME log --format='  - %s' 'HEAD..@{u}' 2>$null
+            if (-not $new) { Remove-Item (Join-Path $env:MYTERM_STATE 'update-available') -ErrorAction SilentlyContinue; Ok 'you already have the latest version.'; return }
+            Say "what's new:"; $new
+            Say 'updating...'
             git -C $env:MYTERM_HOME pull --ff-only
             if ($LASTEXITCODE -eq 0) { PromptBuild; WriteFragment; Remove-Item (Join-Path $env:MYTERM_STATE 'update-available') -ErrorAction SilentlyContinue; Ok 'updated. open a new tab to load it.' } else { Warn 'update failed. did you edit files inside the myterm folder?' }
         }

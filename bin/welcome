@@ -187,20 +187,21 @@ printf '%s\n' "$q" | fold -s -w "$wrap" | sed "s/^/  ${c_dim}>${c_0} ${c_b}/;s/\
 [ "$MYTERM_LEVEL" = advanced ] || printf '%s\n' "tip: $t" | fold -s -w "$wrap" | sed "s/^/  ${c_dim}>${c_0} /"
 
 # --------------------------------------------------------------------------
-# update hint. about once a week we quietly check github in the background
+# update hint. about once a day we quietly check github in the background
 # (never slows down startup), and the next dashboard tells you if there's news.
 # turn it off with: touch ~/.config/myterm/no-update-check
 # --------------------------------------------------------------------------
 if [ -d "$MYTERM_HOME/.git" ] && [ ! -f "$MYTERM_STATE/no-update-check" ]; then
   if [ -f "$MYTERM_STATE/update-available" ]; then
-    printf '  %s>%s %supdate available:%s run %smyterm update%s\n' "$c_dim" "$c_0" "$c_warn" "$c_0" "$c_b" "$c_0"
+    n=$(cat "$MYTERM_STATE/update-available" 2>/dev/null); [ -n "$n" ] && n=" ($n new)"
+    printf '  %s>%s %supdate available%s%s: run %smyterm update%s\n' "$c_dim" "$c_0" "$c_warn" "$n" "$c_0" "$c_b" "$c_0"
   fi
   stamp="$MYTERM_STATE/last-update-check"
-  if [ ! -f "$stamp" ] || [ -n "$(find "$stamp" -mtime +6 2>/dev/null)" ]; then
+  if [ ! -f "$stamp" ] || [ -n "$(find "$stamp" -mtime +0 2>/dev/null)" ]; then
     touch "$stamp"
     ( git -C "$MYTERM_HOME" fetch -q 2>/dev/null \
-        && [ -n "$(git -C "$MYTERM_HOME" rev-list HEAD..@{u} 2>/dev/null | head -1)" ] \
-        && touch "$MYTERM_STATE/update-available" ) >/dev/null 2>&1 &
+        && n=$(git -C "$MYTERM_HOME" rev-list --count HEAD..@{u} 2>/dev/null) \
+        && [ "${n:-0}" -gt 0 ] && echo "$n" > "$MYTERM_STATE/update-available" ) >/dev/null 2>&1 &
     disown 2>/dev/null
   fi
 fi
