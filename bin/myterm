@@ -150,6 +150,7 @@ doctor() {
 MENU='
 start|learn - easy guides (npm, git, docker, hosting...)|learn
 start|run - what can I run in this folder?|run
+start|langs - which languages is this project in?|langs
 start|shortcuts - see them all, add your own|shortcut
 start|my level: beginner / pro / advanced|myterm level
 style|colors - pick a color theme|theme
@@ -256,6 +257,14 @@ case "${1:-}" in
     if [ -t 0 ] && [ -t 1 ] && has fzf; then menu; else show_help; fi ;;
   help|-h|--help) show_help ;;
   keys) keys ;;
+  icons)
+    f="$MYTERM_STATE/icons"
+    case "${2:-}" in
+      on|off) echo "$2" >"$f"; ok "icons and art: $2. open a new tab." ;;
+      auto) rm -f "$f"; ok "myterm decides by itself again." ;;
+      check) icon_check ;;
+      *) icon_check; say "open a new tab to see it." ;;
+    esac ;;
   level)
     case "${2:-}" in
       beginner|pro|advanced) lv="$2" ;;

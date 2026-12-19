@@ -115,6 +115,17 @@ pick() {
       "$@"
 }
 
+# like powerlevel10k's wizard: show the icons once and ask if they look right.
+# saves on/off to ~/.config/myterm/icons. 'myterm icons' asks again.
+icon_check() {
+  printf '\n  %squick check, so your prompt looks right:%s\n' "$c_acc" "$c_0"
+  printf '      \033[34m\xee\x82\xb6\033[0m\033[44m myterm \033[0m\033[34m\xee\x82\xb4\033[0m   \xe2\x9d\xaf   \xef\x81\xbb\n'
+  printf '  do you see a rounded tag, an arrow and a folder (not ? or boxes)? [Y/n] '
+  local a; read -r a </dev/tty 2>/dev/null || a=y
+  case "$a" in n|N|no) echo off >"$MYTERM_STATE/icons"; ok "no problem. you get a plain prompt that works with any font. try 'font', then 'myterm icons'." ;;
+    *) echo on >"$MYTERM_STATE/icons"; ok "great, icons on." ;; esac
+}
+
 # a full-width line, sized to the screen
 rule() { local w; w=$(cols); [ "$w" -gt 80 ] && w=80; printf '%s%*s%s\n' "$c_dim" "$w" '' "$c_0" | tr ' ' '─'; }
 

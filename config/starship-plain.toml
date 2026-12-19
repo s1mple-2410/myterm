@@ -1,0 +1,32 @@
+# config/starship-plain.toml - the prompt for windows that can't draw icons
+# (the old windows console, the linux text console). plain characters only, so
+# nothing shows up as '?'. myterm picks this one by itself; 'myterm icons on'
+# forces the full prompt.
+
+"$schema" = 'https://starship.rs/config-schema.json'
+add_newline = true
+command_timeout = 800
+format = "$directory$git_branch$git_status$cmd_duration$line_break$character"
+
+[directory]
+style = "bold blue"
+truncation_length = 3
+truncation_symbol = ".../"
+read_only = " (read only)"
+
+[git_branch]
+symbol = "git:"
+style = "purple"
+format = " [$symbol$branch]($style)"
+
+[git_status]
+style = "yellow"
+format = " [$all_status$ahead_behind]($style)"
+
+[cmd_duration]
+min_time = 2000
+format = " [took $duration](bright-black)"
+
+[character]
+success_symbol = "[>](green)"
+error_symbol = "[>](red)"

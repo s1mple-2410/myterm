@@ -6,12 +6,18 @@
 #?   run <name>     run that one directly (example: run dev, run test)
 #?   run list       just print the list
 #?
-#? it understands: package.json (npm, pnpm, yarn, bun), python projects, Makefile,
-#? justfile, Cargo.toml (rust), go.mod, and docker compose files.
+#?   run langs      which languages this project is written in (like github)
+#?
+#? it understands: package.json (npm, pnpm, yarn, bun), python, Makefile, justfile,
+#? rust, go, docker compose, php/laravel, ruby/rails/jekyll, java (gradle, maven,
+#? spring), .net, flutter/dart, deno, elixir/phoenix, swift, zig, c/c++ (cmake, meson),
+#? hugo, plain html sites, terraform, jupyter and shell scripts.
+#? new project type? add a few lines to config/projects.txt
 #? it always shows the real command before running it, so you learn as you go.
 
 MYTERM_HOME="${MYTERM_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 . "$MYTERM_HOME/core/lib.sh"
+[ "${1:-}" = langs ] && exec "$MYTERM_HOME/bin/langs"
 
 # every option is "name|what it does|the real command"
 opts=""
@@ -109,6 +115,27 @@ for f in compose.yaml compose.yml docker-compose.yml docker-compose.yaml; do
   break
 done
 
+# --- everything else: config/projects.txt (php, ruby, java, .net, flutter, hugo...) ---
+has_marker() { # marker  (file, glob, file~text, !file)
+  local m="$1" not= f t
+  case "$m" in !*) not=1; m=${m#!} ;; esac
+  t=; case "$m" in *~*) t=${m#*~}; m=${m%%~*} ;; esac
+  for f in $m; do
+    if [ -e "$f" ] && { [ -z "$t" ] || grep -qi -- "$t" "$f" 2>/dev/null; }; then [ -z "$not" ]; return; fi
+  done
+  [ -n "$not" ]
+}
+seen=" "
+while IFS='|' read -r marker name what cmd _win; do
+  case "$marker" in ''|'#'*) continue ;; esac
+  case "$seen" in *" $name "*) continue ;; esac
+  has_marker "$marker" || continue
+  add "$name" "$what" "$cmd"; seen="$seen$name "
+done <"$MYTERM_HOME/config/projects.txt"
+
+# plain shell scripts in the folder
+for f in *.sh; do [ -f "$f" ] && add "${f%.sh}" "run the script $f" "bash ./$f"; done
+
 opts=$(printf '%s' "$opts" | grep -v '^$')
 if [ -z "$opts" ]; then
   say "i don't see a project here (no package.json, Makefile, python files...)."
@@ -123,12 +150,15 @@ go_() {
   bash -c "$2"
 }
 
+langs_line=$("$MYTERM_HOME/bin/langs" -l 2>/dev/null)
+
 case "${1:-}" in
   list)
+    [ -n "$langs_line" ] && printf '  %swritten in:%s %s\n\n' "$c_dim" "$c_0" "$langs_line"
     printf '%s\n' "$opts" | while IFS='|' read -r n d c; do printf '  %s%-14s%s %s\n' "$c_b" "$n" "$c_0" "$d"; done ;;
   "")
     sel=$(printf '%s\n' "$opts" | awk -F'|' '{printf "%-14s %s\n", $1, $2}' | \
-      pick --prompt="run > " --header="enter = run it" \
+      pick --prompt="run > " --header="${langs_line:+$langs_line   |   }enter = run it" \
       --preview="printf '%s\n' \"$(printf '%s\n' "$opts" | sed 's/"/\\"/g')\" | grep \"^{1}|\" | cut -d'|' -f3" \
       --preview-window="down,3,wrap") || exit 0
     n=$(printf '%s' "$sel" | awk '{print $1}')

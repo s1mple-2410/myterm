@@ -8,6 +8,22 @@ On Windows the same commands exist in PowerShell and CMD (minus the Android-only
 
 ## Start here
 
+### `langs`
+
+```
+langs - which languages a project is written in, like the bar on github
+
+usage:
+  langs            this folder
+  langs ~/mysite   another folder
+  langs -a         show every language, not just the top 6
+  langs -l         one short line (what run shows on top)
+
+counts the size of the code files, like github does. node_modules, .git, vendor,
+build folders, minified files, docs and data (json, yaml, md) are skipped.
+new language? add one line to config/languages.txt
+```
+
 ### `learn`
 
 ```
@@ -50,8 +66,13 @@ usage:
   run <name>     run that one directly (example: run dev, run test)
   run list       just print the list
 
-it understands: package.json (npm, pnpm, yarn, bun), python projects, Makefile,
-justfile, Cargo.toml (rust), go.mod, and docker compose files.
+  run langs      which languages this project is written in (like github)
+
+it understands: package.json (npm, pnpm, yarn, bun), python, Makefile, justfile,
+rust, go, docker compose, php/laravel, ruby/rails/jekyll, java (gradle, maven,
+spring), .net, flutter/dart, deno, elixir/phoenix, swift, zig, c/c++ (cmake, meson),
+hugo, plain html sites, terraform, jupyter and shell scripts.
+new project type? add a few lines to config/projects.txt
 it always shows the real command before running it, so you learn as you go.
 ```
 
