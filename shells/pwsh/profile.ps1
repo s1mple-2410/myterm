@@ -217,23 +217,38 @@ function global:font {
     $fonts = 'Meslo', 'JetBrainsMono', 'FiraCode', 'CascadiaCode', 'Hack', 'Iosevka', 'UbuntuMono', 'SourceCodePro'
     $name = if ($args[0]) { $args[0] } else { $fonts | Pick --prompt='font > ' --header='all of these are nerd fonts' }
     if (-not $name) { return }
-    $tmp = Join-Path $env:TEMP "myterm-font-$name"
-    Say "downloading $name nerd font..."
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$name.zip" -OutFile "$tmp.zip" -UseBasicParsing
-    } catch { Warn "download failed: $($_.Exception.Message)"; return }
-    Expand-Archive "$tmp.zip" $tmp -Force
+    # meslo comes in 6 flavors. we only want the normal one (LGM), not all 24 files
+    $prefix = if ($name -eq 'Meslo') { 'MesloLGM' } else { $name }
     $dest = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
     $reg = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
     $family = $null
-    Get-ChildItem $tmp -Recurse -Include *.ttf, *.otf | Where-Object { $_.Name -notmatch 'Propo' -and $_.Name -match 'NerdFont-' } | ForEach-Object {
-        Copy-Item $_.FullName $dest -Force
-        New-ItemProperty -Path $reg -Name "$($_.BaseName) (TrueType)" -Value (Join-Path $dest $_.Name) -PropertyType String -Force | Out-Null
-        if (-not $family -and $_.BaseName -match '^(.+?)NerdFont-') { $family = "$($Matches[1]) Nerd Font" }
+    # already installed (for you or for everyone)? use it. never replace a font that apps are using:
+    # windows locks those files, and swapping them can crash windows terminal.
+    $have = foreach ($k in $reg, 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts') {
+        (Get-Item $k -ErrorAction SilentlyContinue).Property | Where-Object { $_ -match "^$prefix\s?Nerd\s?Font[^P]*\(TrueType\)$" -or $_ -match "^$($prefix)NerdFont-Regular" }
     }
-    Remove-Item "$tmp.zip", $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    if ($have) { $family = "$prefix Nerd Font"; Ok "$family is already installed, using it." }
+    else {
+        $tmp = Join-Path $env:TEMP "myterm-font-$name"
+        Say "downloading $name nerd font..."
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$name.zip" -OutFile "$tmp.zip" -UseBasicParsing
+        } catch { Warn "download failed: $($_.Exception.Message)"; return }
+        Expand-Archive "$tmp.zip" $tmp -Force
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        $files = Get-ChildItem $tmp -Recurse -Include *.ttf, *.otf | Where-Object { $_.Name -match "^$($prefix)NerdFont-" }
+        if (-not $files) { $files = Get-ChildItem $tmp -Recurse -Include *.ttf, *.otf | Where-Object { $_.Name -notmatch 'Propo|Mono-' -and $_.Name -match 'NerdFont-' } }
+        foreach ($f in $files) {
+            $to = Join-Path $dest $f.Name
+            if (-not (Test-Path $to)) {
+                try { Copy-Item $f.FullName $to -ErrorAction Stop } catch { continue }   # in use = already there, fine
+            }
+            New-ItemProperty -Path $reg -Name "$($f.BaseName) (TrueType)" -Value $to -PropertyType String -Force | Out-Null
+            if (-not $family -and $f.BaseName -match '^(.+?)NerdFont-') { $family = "$($Matches[1]) Nerd Font" }
+        }
+        Remove-Item "$tmp.zip", $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
     if (-not $family) { $family = "$name Nerd Font" }
     WriteUtf8 (Join-Path $env:MYTERM_STATE 'font') $family
     WriteFragment
