@@ -54,7 +54,19 @@ function script:Fancy {
     $f = Join-Path $env:MYTERM_STATE 'icons'
     if (Test-Path $f) { return ((Get-Content $f -First 1) -ne 'off') }
     if ($env:OS -ne 'Windows_NT') { return $env:TERM -ne 'linux' }
-    [bool]($env:WT_SESSION -or $env:TERM_PROGRAM -or $env:WEZTERM_EXECUTABLE -or $env:ConEmuANSI -eq 'ON' -or $env:ALACRITTY_LOG -or $env:TABBY_CONFIG_DIRECTORY)
+    if (ModernTerm) { return $true }
+    # the old console window: icons work only if its font is a nerd font (font sets that)
+    $face = (Get-ItemProperty 'HKCU:\Console' -Name FaceName -ErrorAction SilentlyContinue).FaceName
+    [bool]($face -match 'Nerd')
+}
+# windows terminal, vs code, wezterm... these borrow missing characters from other fonts
+function script:ModernTerm { [bool]($env:WT_SESSION -or $env:TERM_PROGRAM -or $env:WEZTERM_EXECUTABLE -or $env:ConEmuANSI -eq 'ON' -or $env:ALACRITTY_LOG -or $env:TABBY_CONFIG_DIRECTORY) }
+# the dot art needs a terminal that borrows characters (the old console can't, with any font)
+function script:ArtOk {
+    $f = Join-Path $env:MYTERM_STATE 'icons'
+    if ((Test-Path $f) -and (Get-Content $f -First 1) -eq 'off') { return $false }
+    if ($env:OS -ne 'Windows_NT') { return $env:TERM -ne 'linux' }
+    ModernTerm
 }
 # tools like starship and zoxide print their setup code each time you ask (slow). save it once,
 # and only make it again when the tool itself gets updated.
@@ -271,6 +283,51 @@ function script:FixWtFont($family) {
         Ok "windows terminal now uses '$family' (backup: settings.json.myterm-bak)"
     }
 }
+# the old console window (windows 10 opens everything there) has its own font setting
+function script:ConsoleFont($family) {
+    $mono = "$family Mono"
+    $file = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts') -Filter "$($family -replace ' ', '')Mono-Regular.*" -ErrorAction SilentlyContinue
+    if (-not $file) { return }
+    $cur = (Get-ItemProperty 'HKCU:\Console' -Name FaceName -ErrorAction SilentlyContinue).FaceName
+    $sysFile = Join-Path $env:windir "Fonts\$($file[0].Name)"
+    if ($cur -eq $mono -and (Test-Path $sysFile)) { return }
+    if (-not (Ask "the old console window: use '$mono' too, so icons show there?" 'y')) { return }
+    # the old console only sees fonts installed for the whole pc (C:\Windows\Fonts), not the
+    # per-user ones. that needs admin once, so windows will ask you.
+    if (-not (Test-Path $sysFile)) {
+        $src = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
+        $pat = "$($family -replace ' ', '')Mono-*"
+        $script = Join-Path $env:TEMP 'myterm-sysfont.ps1'
+        [IO.File]::WriteAllText($script, @"
+`$fonts = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts'
+Get-ChildItem '$src' -Filter '$pat' | ForEach-Object {
+    `$to = Join-Path `$env:windir ('Fonts\' + `$_.Name)
+    if (-not (Test-Path `$to)) { Copy-Item `$_.FullName `$to -ErrorAction SilentlyContinue }
+    New-ItemProperty `$fonts -Name (`$_.BaseName + ' (TrueType)') -Value `$_.Name -PropertyType String -Force | Out-Null
+}
+`$tt = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Console\TrueTypeFont'
+`$p = Get-ItemProperty `$tt
+if ((`$p.PSObject.Properties | ForEach-Object Value) -notcontains '$mono') {
+    `$n = '0'; while (`$p.PSObject.Properties.Name -contains `$n) { `$n += '0' }
+    New-ItemProperty `$tt -Name `$n -Value '$mono' -PropertyType String -Force | Out-Null
+}
+"@)
+        Say 'installing the font for the whole pc (windows asks for admin)...'
+        $ps = if (Has pwsh) { 'pwsh' } else { 'powershell' }
+        try { Start-Process $ps -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script`"" } catch { Warn 'no admin, so the old console window keeps its old font. windows terminal still works.'; return }
+        Remove-Item $script -ErrorAction SilentlyContinue
+        if (-not (Test-Path $sysFile)) { Warn "couldn't install it for the whole pc. the old console keeps its font; use windows terminal."; return }
+    }
+    $keys = 'HKCU:\Console', 'HKCU:\Console\%SystemRoot%_System32_WindowsPowerShell_v1.0_powershell.exe', 'HKCU:\Console\%SystemRoot%_System32_cmd.exe'
+    $pw = BinPath pwsh; if ($pw) { $keys += 'HKCU:\Console\' + ($pw -replace '\\', '_') }
+    foreach ($k in $keys) {
+        if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
+        Set-ItemProperty $k FaceName $mono; Set-ItemProperty $k FontFamily 0x36 -Type DWord; Set-ItemProperty $k FontWeight 400 -Type DWord
+        Set-ItemProperty $k FontSize 0x00100000 -Type DWord
+    }
+    Ok "old console font set. close this window and open a new one."
+    Say "start menu shortcuts can keep their own font: right-click the title bar > properties > font, pick '$mono'."
+}
 function global:font {
     $fonts = 'Meslo', 'JetBrainsMono', 'FiraCode', 'CascadiaCode', 'Hack', 'Iosevka', 'UbuntuMono', 'SourceCodePro'
     $name = if ($args[0]) { $args[0] } else { $fonts | Pick --prompt='font > ' --header='all of these are nerd fonts' }
@@ -285,7 +342,8 @@ function global:font {
     $have = foreach ($k in $reg, 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts') {
         (Get-Item $k -ErrorAction SilentlyContinue).Property | Where-Object { $_ -match "^$prefix\s?Nerd\s?Font[^P]*\(TrueType\)$" -or $_ -match "^$($prefix)NerdFont-Regular" }
     }
-    if ($have) { $family = "$prefix Nerd Font"; Ok "$family is already installed, using it." }
+    $haveMono = Test-Path (Join-Path $dest "$($prefix)NerdFontMono-Regular.ttf")
+    if ($have -and $haveMono) { $family = "$prefix Nerd Font"; Ok "$family is already installed, using it." }
     else {
         $tmp = Join-Path $env:TEMP "myterm-font-$name"
         Say "downloading $name nerd font..."
@@ -295,7 +353,8 @@ function global:font {
         } catch { Warn "download failed: $($_.Exception.Message)"; return }
         Expand-Archive "$tmp.zip" $tmp -Force
         New-Item -ItemType Directory -Force -Path $dest | Out-Null
-        $files = Get-ChildItem $tmp -Recurse -Include *.ttf, *.otf | Where-Object { $_.Name -match "^$($prefix)NerdFont-" }
+        # NerdFont-* for windows terminal, NerdFontMono-* for the old console (it only takes strict fixed-width fonts)
+        $files = Get-ChildItem $tmp -Recurse -Include *.ttf, *.otf | Where-Object { $_.Name -match "^$($prefix)NerdFont(Mono)?-" }
         if (-not $files) { $files = Get-ChildItem $tmp -Recurse -Include *.ttf, *.otf | Where-Object { $_.Name -notmatch 'Propo|Mono-' -and $_.Name -match 'NerdFont-' } }
         foreach ($f in $files) {
             $to = Join-Path $dest $f.Name
@@ -326,7 +385,9 @@ function global:font {
     WriteUtf8 (Join-Path $env:MYTERM_STATE 'font') $family
     WriteFragment
     FixWtFont $family
-    Ok "installed '$family'. windows terminal uses it in new tabs. other apps: pick it in their font settings."
+    ConsoleFont $family
+    Ok "'$family' is ready. close all terminal windows and open a new one to see it."
+    if (-not (ModernTerm)) { Say "you're in the old console window. if icons are still boxes: right-click the title bar > properties > font, pick '$family Mono'." }
 }
 
 # ===========================================================================
@@ -359,7 +420,7 @@ function global:welcome {
 
     $artFile = Join-Path $env:MYTERM_STATE 'art.txt'
     if (-not (Test-Path $artFile)) { $artFile = Join-Path $env:MYTERM_HOME 'assets\ascii\default.txt' }
-    $art = @(); if ((Fancy) -and (Test-Path $artFile)) { $art = @(Get-Content $artFile -Encoding UTF8) }
+    $art = @(); if ((ArtOk) -and (Test-Path $artFile)) { $art = @(Get-Content $artFile -Encoding UTF8) }
     $A = ($art | Measure-Object -Property Length -Maximum).Maximum; if (-not $A) { $A = 0 }
     $W = Cols; $L = 8; $G = 2
     # reserve only as much as the values need (max 12 before cutting), so art + info fit side by side on narrow screens
@@ -386,7 +447,7 @@ function global:welcome {
         "'cd proj' jumps to a folder you visited before.", "'files' browses files with a preview.", "'tools' installs handy tools.",
         "'welcome off' hides this screen on startup.", 'ctrl+r searches your command history.', "'search word' finds text inside files.")
     Write-Host ''
-    if (-not (Fancy)) { Write-Host "  > this window can't show icons or the art. open 'Windows Terminal' for the full look (or: myterm icons on)." -ForegroundColor DarkGray }
+    if (-not (ModernTerm) -and $env:OS -eq 'Windows_NT') { Write-Host "  > old console window: no art here. open 'Windows Terminal' for the full look." -ForegroundColor DarkGray }
     elseif ((Level) -ne 'advanced') { Write-Host "  > tip: $($tips | Get-Random)" -ForegroundColor DarkGray }
     # weekly update hint: git fetch runs hidden in the background, the next dashboard shows the result
     if ((Test-Path (Join-Path $env:MYTERM_HOME '.git')) -and -not (Test-Path (Join-Path $env:MYTERM_STATE 'no-update-check')) -and (Has git)) {
