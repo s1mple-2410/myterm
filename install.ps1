@@ -131,6 +131,18 @@ if ((Get-Module -ListAvailable PSReadLine | Sort-Object Version -Descending | Se
     Good 'psreadline updated (suggestions as you type)'
 }
 
+# windows 10 opens powershell in the old console window, which can't show the art and looks
+# plain. windows terminal fixes all of that (windows 11 has it built in).
+$wt = Test-Path (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe')
+if (-not $wt -and (Has winget)) {
+    Step 'windows terminal (tabs, colors, icons, the full look)'
+    $ans = if ($Yes) { 'y' } else { Read-Host '  ? install windows terminal? it makes everything look right [Y/n]' }
+    if ($ans -notmatch '^(n|no)$') {
+        Run { winget install --id Microsoft.WindowsTerminal -e --silent --accept-source-agreements --accept-package-agreements | Out-Null } 'winget install Microsoft.WindowsTerminal'
+        if (Test-Path (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\wt.exe')) { Good "windows terminal installed. from now on open 'Terminal' from the start menu." } else { Bad 'could not install it. get "Windows Terminal" from the Microsoft Store.' }
+    }
+}
+
 # --- 4. get myterm ---------------------------------------------------------------
 Step 'getting myterm'
 if ($Local) {
